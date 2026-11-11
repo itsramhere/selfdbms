@@ -777,7 +777,11 @@ def generate_settled(data, trials, directory, earlier, prior_trial_count,
     for c, cs in sorted(data['cells'].items()):
         if not c.startswith(('S1_', 'S2_', 'S3_')):
             continue
-        fields = [dose(c), str(cs['nominal']['paced_write_rate_per_sec']), c.rsplit('_', 1)[1], ratio(interval(c))]
+        # At 700 writes/s CoarseLock is past capacity: its response p50 is a
+        # completion-only backlog figure, so the ratio is censored, not printed.
+        censored = cs['nominal']['paced_write_rate_per_sec'] == 700
+        fields = [dose(c), str(cs['nominal']['paced_write_rate_per_sec']), c.rsplit('_', 1)[1],
+                  'censored' if censored else ratio(interval(c))]
         for arm in ('A', 'AMIN'):
             for phase in ('lock_wait', 'flush_check'):
                 fields.append(num(st.mean(settled_phase(t, phase) for t in groups[c, arm]) / 1e6))
