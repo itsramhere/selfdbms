@@ -22,9 +22,24 @@ reward) and means of h and o suffice even when read costs are mixed. Near an
 integer value of x = (h + o)/C the step makes the prediction fragile: such
 trials are flagged `boundary` and not scored.
 
-q_hat_jitter = k/(x + 1/2) for x >= 1 (k below) is a secondary, exploratory
-variant: it assumes the reader's arrival phase within a window is uniform,
-which removes the step. It is reported, not scored.
+Two predictors, fixed before any campaign data (X_CLOUDLAB_PREREGISTRATION.md
+section 7):
+
+  step (primary)    q_hat        = k / max(1, ceil(x))
+  smooth (secondary) q_hat_smooth = k / max(1, x + 1/2)
+
+Step assumes every cycle has the same length h + o, so a reader always skips
+the same number of windows. Its domain is k >= 1, W > 0, h, o >= 0; clipping at
+m = 1 caps it at k (a reader cannot be admitted twice in one window). It jumps
+by k/m - k/(m+1) at every integer x, so trials within BOUNDARY of an integer
+(x >= 0.9) are flagged `boundary`.
+
+Smooth assumes cycle lengths vary from cycle to cycle by at least one window,
+so the fractional part of a cycle's length in windows is uniform and
+E[ceil(X)] = E[X] + 1/2. The max(1, .) clip is the same cap at k, and is
+continuous: smooth equals k for x <= 1/2 and has no jump anywhere. It is not
+undefined near integers, so it has no boundary flag of its own; for paired
+comparison both predictors are scored on the same trials.
 
 w_hat is exploratory. It assumes equal windows and no jitter; under k = 2 the
 commit-to-flush-check window is much shorter than the next one, so a random
@@ -35,7 +50,10 @@ window closed by the next exclusive acquisition after it. Acquisitions bound the
 windows, not releases: a release is stamped after Unlock returns, so a reader it
 admits can stamp first, while an acquisition is stamped after Lock returns,
 which is after every reader in the window has released. `repeat_share` is the
-fraction of reads that repeat a reader's window. Above REPEAT_LIMIT the status
+fraction of reads that repeat a reader's window: 1 - P/N, where N counts reads
+whose lock acquisition lies strictly between the first and last traced exclusive
+acquisition and P counts the distinct (reader, window) pairs among them. It is
+computed per trial and never pooled across trials. Above REPEAT_LIMIT (strictly) the status
 gains `+repeats`; it is a diagnostic, not an exclusion, because cheap reads
 (misses that skip I/O, memtable hits) legitimately re-enter within one window
 whenever no writer is queued yet.
@@ -54,7 +72,7 @@ import sys
 BOUNDARY = 0.10      # |x - round(x)| below this, for x >= 0.9, is flagged
 REPEAT_LIMIT = 0.05  # repeat_share above this adds +repeats to the status
 FIELDS = ('trial', 'arm', 'readers', 'writers', 'k', 'W', 'R', 'q', 'C_ns', 'h_ns', 'o_ns',
-          'x', 'm', 'q_hat', 'q_error', 'q_hat_jitter', 'q_jitter_error', 'w_meas_ns', 'w_hat_ns', 'w_error',
+          'x', 'm', 'q_hat', 'q_error', 'q_hat_smooth', 'q_smooth_error', 'w_meas_ns', 'w_hat_ns', 'w_error',
           'a_trace', 'repeat_share', 'status')
 
 
@@ -68,8 +86,53 @@ def renewal(k, w_per_sec, h_ns, o_ns):
     return c_ns, x, m, k / m, m * c_ns - (h_ns + o_ns)
 
 
+def smooth(k, x):
+    """Secondary predictor k / max(1, x + 1/2); continuous, capped at k."""
+    return k / max(1.0, x + 0.5)
+
+
 def on_boundary(x):
     return x >= 1 - BOUNDARY and abs(x - round(x)) < BOUNDARY
+
+
+def boundary_distance(x):
+    """Distance from x to the nearest integer, in windows."""
+    return abs(x - round(x))
+
+
+DISTANCE_BINS = ((0.0, BOUNDARY), (BOUNDARY, 0.25), (0.25, 0.5 + 1e-12))
+
+
+def distance_bin(x):
+    """Residual bin: 'x<0.5' (both predictors give k), else by distance to an integer."""
+    if x < 0.5:
+        return 'x<0.5'
+    d = boundary_distance(x)
+    for lo, hi in DISTANCE_BINS:
+        if lo <= d < hi:
+            return f'd[{lo:.2f},{min(hi, .5):.2f})'
+    raise ValueError(x)
+
+
+def fit_metrics(pairs):
+    """Agreement of predictions with measurements over (q, q_hat) pairs.
+
+    Absolute errors are in q units (reads per reader per commit); relative error is
+    q_hat/q - 1 and is defined only for q > 0 (MAPE reports its own n).
+    """
+    pairs = [(q, p) for q, p in pairs if q is not None and p is not None]
+    out = dict(n=len(pairs), mae=None, rmse=None, max_abs_error=None, mape=None, mape_n=0,
+               mean_relative_error=None, max_abs_relative_error=None)
+    if not pairs:
+        return out
+    err = [p - q for q, p in pairs]
+    rel = [p / q - 1 for q, p in pairs if q > 0]
+    out.update(mae=sum(map(abs, err)) / len(err), rmse=math.sqrt(sum(e * e for e in err) / len(err)),
+               max_abs_error=max(map(abs, err)), mape_n=len(rel))
+    if rel:
+        out.update(mape=sum(map(abs, rel)) / len(rel), mean_relative_error=sum(rel) / len(rel),
+                   max_abs_relative_error=max(map(abs, rel)))
+    return out
 
 
 def _ns(row, name):
@@ -121,9 +184,9 @@ def analyze(env_path, use_trace=True):
     if r == 0 or w <= 0 or k < 1:
         return dict(row, status='no_coupling')
     c, x, m, q_hat, w_hat = renewal(k, w, h, o)
-    q_jit = k / (x + 0.5) if x >= 1 else k
+    q_sm = smooth(k, x)
     row.update(C_ns=c, x=x, m=m, q_hat=q_hat, q_error=q_hat/row['q'] - 1 if row['q'] else None,
-               q_hat_jitter=q_jit, q_jitter_error=q_jit/row['q'] - 1 if row['q'] else None,
+               q_hat_smooth=q_sm, q_smooth_error=q_sm/row['q'] - 1 if row['q'] else None,
                w_hat_ns=w_hat, w_error=(w_hat - row['w_meas_ns']) / c)
     status = 'boundary' if on_boundary(x) else 'scored'
     trace = res.get('phase_trace')

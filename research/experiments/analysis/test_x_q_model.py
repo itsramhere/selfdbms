@@ -119,15 +119,38 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(row['status'], 'scored+repeats')
         self.assertAlmostEqual(row['repeat_share'], 0.5)
 
-    def test_jitter_variant(self):
+    def test_smooth_variant(self):
         path = self.dir/'env.json'
         path.write_text(json.dumps(envelope(q=0.5, o=1.75e6 - 1000)))  # x = 3.5
         row = qm.analyze(path)
         self.assertAlmostEqual(row['x'], 3.5)
         self.assertEqual(row['m'], 4)
-        self.assertAlmostEqual(row['q_hat_jitter'], 0.5)
-        path.write_text(json.dumps(envelope()))  # x < 1: every window is caught
-        self.assertAlmostEqual(qm.analyze(path)['q_hat_jitter'], 2)
+        self.assertAlmostEqual(row['q_hat_smooth'], 0.5)
+        path.write_text(json.dumps(envelope()))  # x < 1/2: every window is caught
+        self.assertAlmostEqual(qm.analyze(path)['q_hat_smooth'], 2)
+
+    def test_smooth_is_continuous_and_capped(self):
+        self.assertEqual(qm.smooth(2, 0.0), 2)
+        self.assertEqual(qm.smooth(2, 0.5), 2)
+        self.assertAlmostEqual(qm.smooth(2, 1.0), 2/1.5)
+        for x in (0.5, 1.0, 2.0, 3.0):  # no jump either side of the clip or an integer
+            self.assertAlmostEqual(qm.smooth(2, x - 1e-9), qm.smooth(2, x + 1e-9), places=6)
+
+    def test_fit_metrics(self):
+        m = qm.fit_metrics([(2.0, 2.2), (1.0, 0.9), (0.0, 0.1), (None, 1.0)])
+        self.assertEqual((m['n'], m['mape_n']), (3, 2))
+        self.assertAlmostEqual(m['mae'], (0.2 + 0.1 + 0.1)/3)
+        self.assertAlmostEqual(m['rmse'], ((0.04 + 0.01 + 0.01)/3)**0.5)
+        self.assertAlmostEqual(m['max_abs_error'], 0.2)
+        self.assertAlmostEqual(m['mape'], 0.1)
+        self.assertAlmostEqual(m['mean_relative_error'], 0.0)
+        self.assertEqual(qm.fit_metrics([])['mae'], None)
+
+    def test_distance_bins(self):
+        self.assertEqual(qm.distance_bin(0.3), 'x<0.5')
+        self.assertEqual(qm.distance_bin(2.05), 'd[0.00,0.10)')
+        self.assertEqual(qm.distance_bin(1.8), 'd[0.10,0.25)')
+        self.assertEqual(qm.distance_bin(2.5), 'd[0.25,0.50)')
 
     def test_missing_phase_stats(self):
         path = self.dir/'env.json'

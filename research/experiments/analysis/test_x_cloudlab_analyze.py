@@ -149,6 +149,65 @@ class CloudlabTests(unittest.TestCase):
         self.assertEqual(out['H_CB2']['verdict'], 'supported')
         self.assertTrue(out['trace_descriptive'])
 
+    def test_repeat_flag_is_diagnostic_only(self):
+        root = self.tmp/'cltrace'
+        root.mkdir()
+        Campaign(root, a.DESIGNS['cltrace'], coupled_q)
+        env_path = root/'trials'/'CB_r04_d0020_traced_t01_A_a1.json'
+        env = lf.json.loads(env_path.read_text())
+        rows = ['op,worker,seq,start,lock_enter,lock_acquired,lock_released,io_start,io_end,io_busy,io_blocks,'
+                'validated,wal_write_done,wal_sync_done,applied,flush_enter,flush_acquired,flush_released,done']
+        for i in range(51):
+            t = 1000*(i+1)
+            rows.append(f'w,0,{i},0,{t-1},{t},{t+10},,,,,{t},{t},{t},{t},,,,{t+10}')
+            if i < 50:  # every reader reads twice per window: repeat_share = 0.5
+                rows += [f'r,{r},{i},0,{t+19},{t+20+r+d},{t+30+r+d},,,0,0,,,,,,,,{t+31+r+d}' for r in range(4) for d in (0, 50)]
+        data = gzip.compress(('\n'.join(rows)+'\n').encode())
+        (root/'trials'/env['result']['phase_trace']['file']).write_bytes(data)
+        env['result']['phase_trace']['sha256'] = hashlib.sha256(data).hexdigest()
+        lf.write_json(env_path, env)
+        out = a.analyze(root, 'cltrace')
+        diag = out['repeat_diagnostic']
+        cell = diag['cells']['CB_r04_d0020_A']
+        self.assertEqual(cell['flagged'], ['CB_r04_d0020_traced_t01_A'])
+        self.assertAlmostEqual(cell['max'], 0.5)
+        self.assertEqual(len(cell['a_trace_unflagged']), a.DESIGNS['cltrace'].rounds - 1)
+        # The flagged trial stays in the primary test; the unflagged rerun is a sensitivity analysis.
+        self.assertEqual(out['H_CB2']['settings']['CB_r04_d0020']['n'], a.DESIGNS['cltrace'].rounds)
+        self.assertEqual(out['H_CB2']['verdict'], 'supported')
+        self.assertEqual(diag['H_CB2_unflagged_sensitivity']['settings']['CB_r04_d0020']['n'], a.DESIGNS['cltrace'].rounds - 1)
+
+    def test_model_fit_scores_both_predictors_on_same_trials(self):
+        out = self.build('clcoupling')
+        fit = out['H_CA4_fit']
+        self.assertEqual((fit['primary'], fit['secondary']), ('step', 'smooth'))
+        step, smooth = fit['predictors']['step']['scored'], fit['predictors']['smooth']['scored']
+        self.assertEqual(step['n'], smooth['n'])
+        self.assertEqual(step['n'], fit['scored_n'])
+        self.assertLess(step['max_abs_relative_error'], .01)
+        for key in ('mae', 'mape', 'rmse', 'max_abs_error'):
+            self.assertIsNotNone(smooth[key])
+        self.assertEqual(set(fit['residuals_by_distance']), {'x<0.5', 'd[0.25,0.50)'})
+        self.assertEqual(set(fit['sensitivity']), {f'{p}@{t}' for p in ('step', 'smooth') for t in ('0.15', '0.10', '0.20')})
+        self.assertEqual(fit['sensitivity']['step@0.10']['cells_passing'], 32)
+        cell = out['H_CA4']['settings']['CA_r04_d0020_second_AMIN']
+        self.assertEqual(cell['predictors']['step']['ci_class'], 'inside')
+        self.assertEqual(set(cell['predictors']['step']['sensitivity']), {'0.10', '0.20'})
+
+    def test_boundary_trials_are_excluded_for_both_predictors(self):
+        rec = lambda q, qh, qs, b: dict(q=q, q_hat=qh, q_hat_smooth=qs, boundary=b)
+        records = dict(t1=rec(1.0, 1.0, 0.8, False), t2=rec(1.0, 2.0, 1.0, True), t3=rec(1.0, 1.1, 0.9, False))
+        complete = {k: {('second', 'A'): t} for k, t in enumerate(records, 1)}
+        cell = a.model_cell(complete, records, 'second', 'A')
+        self.assertEqual((cell['n'], cell['boundary_n'], cell['n_trials']), (2, 1, 3))
+        self.assertAlmostEqual(cell['predictors']['step']['mean_error'], .05)
+        self.assertAlmostEqual(cell['predictors']['smooth']['mean_error'], -.15)
+        self.assertTrue(cell['supported'])
+        self.assertEqual(cell['predictors']['smooth']['sensitivity'], {'0.10': False, '0.20': True})
+        self.assertEqual(cell['predictors']['step']['all_trials']['n'], 3)
+        none = a.model_cell({1: {('second', 'A'): 't2'}}, records, 'second', 'A')
+        self.assertIsNone(none['supported'])
+
     def test_trace_hash_is_checked(self):
         root = self.tmp/'cltrace'
         root.mkdir()

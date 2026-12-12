@@ -2,7 +2,7 @@
 
 Status: **DRAFT, NOT FROZEN.** Nothing here binds until the author approves it and it is committed
 with the status changed to FROZEN, before any real trial of these campaigns. Section 9 lists the
-decisions still open. Items marked *proposed* were not in the author's work list and were filled in
+decisions taken so far and those still open. Items marked *proposed* were not in the author's work list and were filled in
 from earlier protocols; the author may change them before the freeze, not after.
 
 ## 1. Purpose
@@ -60,14 +60,29 @@ Predictions (*proposed*, adapted from X-intervention-v1 and X-lowdose-v1):
 - **H-CA3.** At d in {200, 2000} for each r (4 entries), W_A(inline)/W_A(second) lies above 1.
   Holm family of 4.
 - **H-CA4.** The q model (Section 7) predicts q within the tolerance in all 32 entry x treatment x
-  arm cells.
+  arm cells (Section 7.3).
 
 ## 4. Campaign B: X-cltrace-v1
 
 Entries `CB_r<r>_d<d>`: r in {4, 16} x reader delay d in {20, 200} us (4 entries), k=2.
 Treatments `plain` (no phase recording), `stats` (phase stats only) and `traced` (full per-operation
-trace, `<trial>_phases.csv.gz`). Short runs: 1 s warmup, 2 s window. 3 rounds: 72 trials, about
-28 min.
+trace, `<trial>_phases.csv.gz`). Short runs: 1 s warmup, 2 s window. 15 rounds: 360 trials, about
+2 h 21 min.
+
+Rounds. H-CB1 is a Holm-adjusted TOST over 32 comparisons, the most demanding test in these
+campaigns. In X-paced-v1 (10 s windows, n = 10) the paired log-ratio SD of R and W was 0.00 to 0.09 in
+most cells. Simulating 32 independent comparisons with a true ratio of 1 and margin [0.90, 1/0.90],
+the chance that all 32 pass is:
+
+| SD of log ratio | n = 3 | n = 10 | n = 15 | n = 20 |
+|---|---|---|---|---|
+| 0.05 | 0.00 | 1.00 | 1.00 | 1.00 |
+| 0.08 | 0.00 | 0.01 | 0.95 | 1.00 |
+| 0.10 | 0.00 | 0.00 | 0.09 | 0.84 |
+
+So 3 rounds cannot show neutrality at any plausible SD, and 15 (as in X-lowdose-v1) gives 0.95 at
+0.08. B's 2 s windows may be noisier than 10 s ones; if the SD is above about 0.08, H-CB1 is likely to
+be inconclusive, and it is reported as inconclusive, not as neutral.
 
 Purpose: a measured timeline figure to replace the schematic Fig. 1, a direct look at the bimodal
 read-latency split, and a check that recording does not change what it records.
@@ -79,7 +94,8 @@ read-latency split, and a check that recording does not change what it records.
   window measured from the trace (`a_trace`, Section 7) is inside [0.90, 1.10] in all 4 entries.
   Holm family of 4.
 - Descriptive: the timeline figure, the read-lock wait distribution by arm, and its split at the
-  commit-to-flush-check window. With n = 3, B makes no claim beyond H-CB1 and H-CB2.
+  commit-to-flush-check window. B makes no claim beyond H-CB1 and H-CB2.
+- The repeat flag (Section 7.5) is reported for every traced trial. It excludes nothing.
 
 ## 5. Campaign C: X-memtable-v1 on CloudLab
 
@@ -100,7 +116,9 @@ and not running C. The rates stay as frozen either way.
 Entries `CD_w<w>`: w in {1, 2, 4, 8} writers (4 entries). r = 4 (*proposed*: keeps 4 + 8 goroutines
 within the node's cores). Reader delay 20 us (*proposed*: CoarseLock's read gain peaked there), no
 validation delay, disjoint write keys, so a commit never conflicts. Treatments `second` (k=2) and
-`inline` (k=1). 10 rounds (*proposed*): 160 trials, about 1 h 27 min.
+`inline` (k=1). 10 rounds: 160 trials, about 1 h 27 min. D's tests are bands and model cells, not
+equivalence tests, so they need less precision than H-CB1. CoarseLock q was 1.0007 at 8 writers in
+calibration, and 10 rounds matches A, X-paced-v1 and X-settled-v1.
 
 - **H-CD1 (where coupling holds).** Under CoarseLock, per-entry mean q is inside the k band of H-CA1,
   for each w and k (8 bands). Holm family of 8. The smallest w at which a band fails is reported as
@@ -110,6 +128,20 @@ validation delay, disjoint write keys, so a commit never conflicts. Treatments `
 - Descriptive: per-writer and aggregate throughput, write latency p50 and p99, the writers' share CV,
   and conflict counts, which must be zero.
 
+## 6a. Campaign E: X-clnvme-v1
+
+Entries `CE_r<r>`: r in {4, 16} (2 entries). O_DIRECT block reads (`read_path` `direct`), no reader
+or validation delay, phase stats on. Treatments `second` (k=2) and `inline` (k=1). 10 rounds: 80
+trials, about 43 min. With n = 10 and a Holm family of 2, the smallest mean change H-CE2 can declare
+at the largest earlier read-ratio SD (0.09) is about 7%.
+
+Predictions (*proposed*, the A predictions with real storage latency in place of injected delay):
+
+- **H-CE1.** Under CoarseLock, per-entry mean q is inside the k band of H-CA1 for each r and k
+  (4 bands). Holm family of 4.
+- **H-CE2.** For each r, (R_A/R_AMIN)_inline / (R_A/R_AMIN)_second lies below 1. Holm family of 2.
+- **H-CE3.** The q model predicts q within the tolerance in all 8 cells (Section 7.3).
+
 ## 7. The q model and trace measures (all campaigns)
 
 Measured q = R/(rW), with R and W the in-window throughput summed over all workers.
@@ -117,15 +149,77 @@ Measured q = R/(rW), with R and W the in-window throughput summed over all worke
 With saturated writers, every exclusive release opens one reader admission window. Windows arrive
 every C = 1/(kW). Here k is the measured number of exclusive acquisitions per commit, and W is
 summed over all writers. A reader's hold plus its time outside the lock, h + o (phase-stat means),
-spans x = (h + o)/C windows. The step model predicts q_hat = k / max(1, ceil(x)). The smooth variant
-predicts k/(x + 1/2) for x >= 1, and k below that. One of the two is the scored predictor
-(decision 2). A cell passes if the mean of q_hat/q - 1 over its trials is within +/-0.15
-(*proposed*). Trials with x within 0.10 of an integer, x >= 0.9, are flagged `boundary` and not scored.
-This is a point criterion and is in no Holm family.
+spans x = (h + o)/C windows. h, o and k are not functions of R, so q_hat is a prediction, not a fit:
+no parameter is estimated from q.
 
-Trace measures (B): reads are placed in the window closed by the next exclusive acquisition.
-`a_trace` is reads per reader per window. `repeat_share` is the share of reads that repeat a
-reader's window. Above 5% (decision 3) it is flagged; it excludes nothing.
+### 7.1 Predictors (decided before any CloudLab data)
+
+| | Step (primary, confirmatory) | Smooth (secondary, prespecified) |
+|---|---|---|
+| Prediction | q_hat = k / max(1, ceil(x)) | q_hat_smooth = k / max(1, x + 1/2) |
+| Assumes | every cycle h + o has the same length, so a reader skips the same number of windows each time | cycle lengths vary by at least one window, so the fractional part of a cycle in windows is uniform and E[ceil] = x + 1/2 |
+| Both assume | saturated writers on a writer-preferring lock; one admission per reader per window; closed-loop readers, so means of h and o suffice (renewal reward) | same |
+| Domain | k >= 1, W > 0, h >= 0, o >= 0; otherwise the trial is unscored (`undefined`) | same |
+| Clipping | m = max(1, ceil(x)): q_hat <= k | max(1, x + 1/2): q_hat_smooth <= k, equal to k for x <= 1/2 |
+| Boundary | jumps by k/m - k/(m+1) at each integer x; trials with x >= 0.9 and within 0.10 of an integer are flagged `boundary` | continuous everywhere, no jump at the clip or at integers |
+
+The primary predictor never changes on results. A smooth result better than the step one is reported
+as such and is not a reason to switch.
+
+### 7.2 Scored trials
+
+A trial is scored if both predictions are defined, q > 0, and it is not `boundary`. Both predictors are
+scored on this same set, so their errors are paired. Boundary and undefined trials are kept, listed by
+cell, and included in the all-trial metrics (7.4); they are excluded only from the criterion.
+
+### 7.3 Tolerance and criterion
+
+- **Per cell.** A cell (entry x treatment x arm) passes if |mean(q_hat/q - 1)| over its scored trials
+  is at most **0.15**, using the step predictor.
+- **Per hypothesis** (H-CA4, H-CD2, H-CE3): supported if every planned cell passes; not supported if
+  any cell fails; inconclusive if no cell fails but some cell has no scored trial. Across-cell
+  metrics are descriptive and decide nothing.
+- **Uncertainty.** The verdict uses the point estimate, because the criterion is about the systematic
+  bias of a predictor with no fitted parameters, not a hypothesis test; requiring the CI to fit
+  inside would make the verdict depend on run-to-run noise in q as much as on the model. Each cell
+  reports the 95% t CI of its mean error and classifies it `inside` (CI within +/-0.15), `outside`
+  (CI wholly beyond one side) or `indeterminate`. A cell that passes with an `indeterminate` CI is
+  reported as passing with that class, in the text and the table. The model criterion is in no Holm
+  family.
+- **Sensitivity** (prespecified, never a verdict): the same per-cell and per-hypothesis classification
+  at +/-0.10 and +/-0.20, for both predictors, and the primary rule for the smooth predictor.
+- **Why 0.15.** In container calibration the step model's largest error was 4.0%, so 0.15 leaves room
+  for a different machine's measurement of h and o. It is also the resolution of the test: if the model
+  is one window off (m against m + 1), the error is 1/m. At 0.15 that is caught for m <= 6; for larger
+  m the criterion tests proportionality, not window counting. At 0.10 the limit is m <= 9, at 0.20 it is
+  m <= 4. Each cell reports m, so readers can see which cells were tested at window resolution.
+
+### 7.4 Fit reporting
+
+For each model hypothesis, both predictors on identical observations: mean absolute error and RMSE
+(q units, reads per reader per commit), maximum absolute error, mean absolute percentage error where
+q > 0 (with its n), mean signed relative error, and maximum absolute relative error, on the scored
+trials and on all trials. Residuals (q_hat/q - 1) are listed per trial with x and the distance from x
+to the nearest integer, and summarized in bins: x < 0.5 (both predict k), distance [0, 0.10),
+[0.10, 0.25) and [0.25, 0.50]. The continuous errors are reported alongside every pass/fail.
+
+### 7.5 Trace measures and the repeat flag (B)
+
+Each read is placed in the window closed by the next exclusive acquisition (commit or flush check).
+`a_trace` is reads per reader per window.
+
+- **Quantity.** `repeat_share` = 1 - P/N per traced trial.
+- **Denominator.** N is the number of reads whose lock acquisition lies strictly between the trial's
+  first and last traced exclusive acquisition; P is the number of distinct (reader, window) pairs among
+  them.
+- **Aggregation.** Per trial, never pooled before flagging. Per entry and arm, every trial's value is
+  listed with the mean and maximum.
+- **Threshold and action.** A trial with repeat_share above 0.05 is flagged. The flag is diagnostic: no
+  trial is excluded, H-CB2 uses every traced trial, and every trace is kept with its hash. Flagged and
+  unflagged trials are reported separately (their `a_trace` values), and H-CB2 is recomputed on the
+  unflagged trials alone as a sensitivity analysis (its own Holm family of 4; it decides nothing).
+- **Why diagnostic only.** Cheap reads (misses that skip I/O) legitimately re-enter within a window when
+  no writer is queued yet; the container trace showed 3.8% after windows were bounded by acquisitions.
 
 Calibration on the CloudLab container, before this draft and not data for any campaign: on two
 Lease trials at 4 and 50 windows per read, the step model was within -4.0% and +1.8%, and the smooth
@@ -147,17 +241,33 @@ Host (CloudLab, *proposed*): one bare-metal node for all campaigns, recorded by
 `scripts/cloudlab/setup_node.sh`. Scratch data on a local NVMe filesystem. Performance governor
 (`--tune`), state recorded before and after. No other workload. Campaigns run sequentially in the
 order B, A, D, E, C. B runs first, so a recording cost can be found before A's phase stats are relied on.
+At the default pause the five take about 2 h 21 min (B), 2 h 53 min (A), 1 h 27 min (D), 43 min (E)
+and 1 h 27 min (C): about 8 h 51 min in all.
 
-## 9. Open decisions (author)
+## 9. Decisions
 
-1. **Model predictor:** step (current) or smooth k/(x + 1/2) as the scored q_hat.
-2. **Model tolerance:** +/-0.15 (proposed), or another value.
-3. **Repeat flag threshold:** 5% (proposed).
-4. **D's readers and delay:** r = 4 and 20 us (proposed), or add r = 16.
-5. **C on this node:** decided after the hold-share check of Section 5.
-6. **Memtable size:** 1 MiB as in every earlier X campaign. At 8 writers this flushes more often.
-   Flushes are counted, and measured k absorbs them.
-7. **Rounds for B, D and E:** 3, 10 and 10 (proposed). A's 10 is from the work list.
+Decided by the author on 2026-12-12, before any CloudLab data:
+
+1. **Model predictor:** step is primary and confirmatory; smooth is a prespecified secondary, scored
+   on the same trials (Section 7.1). While its assumptions were written down, the smooth clip was
+   changed from "k for x < 1" to max(1, x + 1/2), which removes a jump of one third at x = 1; the two
+   calibration values in Section 7 have x > 1 and are unchanged.
+2. **Model tolerance:** 0.15 per cell, with 0.10 and 0.20 as sensitivity analyses (Section 7.3).
+3. **Repeat flag:** 0.05 on per-trial repeat_share, diagnostic only (Section 7.5).
+4. **Rounds:** B 15, D 10, E 10 (A's 10 is from the work list); reasons in Sections 4, 6 and 6a.
+   The author delegated this choice.
+
+Still open:
+
+5. **D's readers and delay:** r = 4 and 20 us (proposed), or add r = 16. Decided after calibration
+   shows whether 4 readers and 8 writers fit the node's cores.
+6. **C on this node:** decided after the hold-share check of Section 5.
+7. **Memtable size:** 1 MiB as in every earlier X campaign. At 8 writers this flushes more often.
+   Flushes are counted, and measured k absorbs them. Confirmed or changed after calibration's flush
+   counts.
+
+Calibration may look only at feasibility numbers (hold share, flush counts, CPU use), never at read
+ratios or q errors.
 
 ## 10. Analysis
 
