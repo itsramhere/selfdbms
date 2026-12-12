@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """CloudLab campaigns A, B, D and E: preregistered analysis; reads artifacts, never launches trials.
 
-Status: DRAFT with X_CLOUDLAB_PREREGISTRATION.md. Criteria may change until that
-document is frozen; after the freeze they may not.
+Status: FROZEN with X_CLOUDLAB_PREREGISTRATION.md (2026-12-12). Criteria do not change;
+any departure is a logged deviation.
 
 Each campaign is a complete-entry design (X-lowdose-v1 layout): entries x
 treatments x arms A (CoarseLock) and AMIN (Lease), paired by entry-round. The

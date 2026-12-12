@@ -1,9 +1,12 @@
 # CloudLab campaigns A to E: preregistration
 
-Status: **DRAFT, NOT FROZEN.** Nothing here binds until the author approves it and it is committed
-with the status changed to FROZEN, before any real trial of these campaigns. Section 9 lists the
-decisions; none is still open. The remaining step is the author's freeze. Items marked *proposed* were not in the author's work list and were filled in
-from earlier protocols; the author may change them before the freeze, not after.
+Status: **FROZEN** on 2026-12-12 by the author, before any trial of these campaigns. From this commit
+on, no hypothesis, criterion, threshold, cell, round count or analysis rule changes; any departure is
+recorded in Section 11 as a deviation, with its reason, before the data it affects is analysed. Items
+marked *proposed* were filled in from earlier protocols and were accepted at the freeze. Section 9 lists
+every decision; the node-dependent ones are fixed rules applied by `feasibility.json`, not choices.
+The analysis code (`x_cloudlab_analyze.py`, `x_q_model.py`) and the Go campaign tables at this commit
+are part of the frozen protocol.
 
 ## 1. Purpose
 
@@ -297,5 +300,5 @@ table and refuses any plan or artifact that disagrees. C uses the frozen X-memta
 
 ## 11. Deviations log
 
-None yet. Before this draft, only adhoc calibration trials and 200 ms unit-fixture runs of each cell
-were executed. Neither is campaign data.
+None yet. Before the freeze, only adhoc calibration trials in the development container and 200 ms
+unit-fixture runs of each cell were executed. Neither is campaign data.
