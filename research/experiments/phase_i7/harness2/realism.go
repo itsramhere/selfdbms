@@ -8,7 +8,7 @@ import (
 
 func recordUnpacedWriteFailure(sh *Shard, spec Spec, err error) {
 	sh.WritesError++
-	if spec.IsRealismCell() && errors.Is(err, lsmengine.ErrWriteConflict) {
+	if spec.countsConflicts() && errors.Is(err, lsmengine.ErrWriteConflict) {
 		sh.WriteConflictAborts++
 	}
 }

@@ -60,3 +60,24 @@ func TestAdhocFlagsAreRejectedForSpecTrials(t *testing.T) {
 		t.Fatal("defaults reported as set")
 	}
 }
+
+func TestAdhocWriterAndReadPathFlags(t *testing.T) {
+	a, fs := parseAdhoc(t, "--writers", "8", "--disjoint-write-keys", "--direct-io", "--inline-flush-check")
+	s, err := a.spec(fs, "AMIN")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.WriterConcurrency != 8 || s.WriteKeyDomain != "disjoint" || s.ReadPath != "direct" || !s.InlineFlushCheck {
+		t.Fatalf("flags not applied: %+v", s)
+	}
+	for _, args := range [][]string{
+		{"--writers", "9", "--disjoint-write-keys"},
+		{"--direct-io", "--read-delay", "20us"},
+		{"--direct-io", "--reader-delay", "20us"},
+	} {
+		a, fs := parseAdhoc(t, args...)
+		if _, err := a.spec(fs, "A"); err == nil {
+			t.Fatalf("%v accepted", args)
+		}
+	}
+}

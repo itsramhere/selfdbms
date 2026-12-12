@@ -25,6 +25,7 @@ type adhocFlags struct {
 	readDelay, readerDelay, validationDelay time.Duration
 	pacedRate                               float64
 	inlineFlushCheck, phaseStats, trace     bool
+	disjointWriteKeys, directIO             bool
 	traceRing                               int
 }
 
@@ -47,6 +48,8 @@ func registerAdhocFlags(fs *flag.FlagSet) *adhocFlags {
 	fs.BoolVar(&a.phaseStats, "phase-stats", false, "adhoc: report means of lock waits, holds and the work between them")
 	fs.BoolVar(&a.trace, "trace-phases", false, "adhoc: also write every operation's phase boundaries to <out>_phases.csv.gz")
 	fs.IntVar(&a.traceRing, "trace-ring", 0, "adhoc: operations kept per worker (0 = default)")
+	fs.BoolVar(&a.disjointWriteKeys, "disjoint-write-keys", false, "adhoc: each writer writes its own keys, never read and never written by another writer")
+	fs.BoolVar(&a.directIO, "direct-io", false, "adhoc: SSTable point reads bypass the page cache (O_DIRECT on Linux); requires zero injected delay")
 	fs.VisitAll(func(f *flag.Flag) {
 		if !before[f.Name] {
 			a.names[f.Name] = true
@@ -91,6 +94,12 @@ func (a *adhocFlags) spec(fs *flag.FlagSet, arm string) (harness2.Spec, error) {
 	}
 	if a.pacedRate != 0 {
 		s.Block, s.PacedWriteRatePerSec = "X4", a.pacedRate
+	}
+	if a.disjointWriteKeys {
+		s.WriteKeyDomain = harness2.WriteKeyDisjoint
+	}
+	if a.directIO {
+		s.ReadPath = "direct"
 	}
 	var err error
 	if s.ReadIODelayUs, err = wholeMicroseconds("read-delay", a.readDelay); err != nil {

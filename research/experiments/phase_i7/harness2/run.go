@@ -322,16 +322,18 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 	}
 
 	// Writers.
+	writerShards := make([]*Shard, maxInt(1, spec.WriterConcurrency))
 	switch mode {
 	case ModePacedWrites, ModeOpenReadsPacedWrites:
 		for w := 0; w < maxInt(1, spec.WriterConcurrency); w++ {
 			wg.Add(1)
 			sh := newShard(perShardCap)
 			sh.Phases = writePhases[w]
-			go func(sh *Shard) {
+			writerShards[w] = sh
+			go func(sh *Shard, worker int) {
 				defer wg.Done()
-				pacedWriter(man, sh, base, stop, windowNs, spec, writeStream)
-			}(sh)
+				pacedWriter(man, sh, base, stop, windowNs, spec, writeStream, worker)
+			}(sh, w)
 		}
 	case ModeClosedLoop, ModePublicationOnly:
 		for w := 0; w < spec.WriterConcurrency; w++ {
@@ -341,6 +343,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 				sh.WriteHistogram, sh.WriteLateHistogram = &Histogram{}, &Histogram{}
 			}
 			sh.Phases = writePhases[w]
+			writerShards[w] = sh
 			go func(sh *Shard, worker int) {
 				defer wg.Done()
 				unpacedWriter(man, sh, stop, base, windowNs, spec, writeStream, worker)
@@ -486,7 +489,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 	res.Operations.WriteOpsCompletedLate = tot.WritesCompletedLate
 	res.Operations.WriteOpsCompleted = tot.WritesCompleted
 	res.Operations.ErrorOpsCount = tot.ReadsError + tot.WritesError
-	if spec.IsRealismCell() {
+	if spec.countsConflicts() {
 		v := tot.WriteConflictAborts
 		res.Operations.WriteConflictAborts = &v
 	}
@@ -497,6 +500,11 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		ReadOpsPerSec:  float64(tot.ReadsCompletedInWindow) / secs,
 		WriteOpsPerSec: float64(tot.WritesCompletedInWindow) / secs,
 		TotalOpsPerSec: float64(tot.ReadsCompletedInWindow+tot.WritesCompletedInWindow) / secs,
+	}
+
+	if spec.reportsPerWriter() && writerShards[0] != nil {
+		res.PerWriter = perWriterStats(writerShards, secs)
+		res.Coupling = coupling(spec.ReaderConcurrency, res.PerWriter, res.Throughput.ReadOpsPerSec, res.Throughput.WriteOpsPerSec, res.PhaseStats)
 	}
 
 	// ---- conserved transaction ledger ----
@@ -609,7 +617,11 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		res.Status = "FAILED"
 		res.Error = fmt.Sprintf("%d engine operation error(s)", tot.ReadsError+tot.WritesError)
 	}
-	if spec.IsRealismCell() && tot.ReadsError+tot.WritesError-tot.WriteConflictAborts > 0 && res.Error == "" {
+	if spec.WriteKeyDomain == WriteKeyDisjoint && tot.ReadsError+tot.WritesError > 0 && res.Error == "" {
+		res.Status = "FAILED"
+		res.Error = fmt.Sprintf("%d engine operation error(s) with disjoint write keys", tot.ReadsError+tot.WritesError)
+	}
+	if spec.countsConflicts() && tot.ReadsError+tot.WritesError-tot.WriteConflictAborts > 0 && res.Error == "" {
 		res.Status = "FAILED"
 		res.Error = fmt.Sprintf("%d non-conflict engine operation error(s)", tot.ReadsError+tot.WritesError-tot.WriteConflictAborts)
 	}
@@ -805,6 +817,7 @@ func unpacedWriter(man *lsmengine.Manager, sh *Shard, stop <-chan struct{}, base
 	stride := int64(maxInt(1, spec.WriterConcurrency))
 	wID := int64(worker)
 	iter := int64(0)
+	suffix := writeKeySuffix(spec, worker)
 	for {
 		select {
 		case <-stop:
@@ -813,6 +826,7 @@ func unpacedWriter(man *lsmengine.Manager, sh *Shard, stop <-chan struct{}, base
 		}
 		idx := wID + iter*stride
 		key, _ := stream.At(idx)
+		key += suffix
 		val := harness.FormatVal(int(idx), 128)
 		sh.WritesAttempted++
 		issued := int64(0)
@@ -854,8 +868,9 @@ func unpacedWriter(man *lsmengine.Manager, sh *Shard, stop <-chan struct{}, base
 }
 
 // pacedWriter issues writes on an absolute QPC schedule at W_paced.
-func pacedWriter(man *lsmengine.Manager, sh *Shard, base harness.PrecisionTime, stop <-chan struct{}, windowNs int64, spec Spec, stream *KeyStream) {
+func pacedWriter(man *lsmengine.Manager, sh *Shard, base harness.PrecisionTime, stop <-chan struct{}, windowNs int64, spec Spec, stream *KeyStream, worker int) {
 	periodNs := int64(float64(time.Second) / spec.PacedWriteRatePerSec)
+	suffix := writeKeySuffix(spec, worker)
 	i := int64(0)
 	for {
 		target := i * periodNs
@@ -872,9 +887,7 @@ func pacedWriter(man *lsmengine.Manager, sh *Shard, base harness.PrecisionTime, 
 			return
 		}
 		key, _ := stream.At(i)
-		if spec.WriteKeyDomain == "shadow" {
-			key += "x"
-		}
+		key += suffix
 		val := harness.FormatVal(int(i), 128)
 		issued := int64(0)
 		if sh.Paced != nil || sh.Phases != nil {

@@ -137,7 +137,7 @@ func TestX4AbandonmentAndWindowStopWithoutIssuing(t *testing.T) {
 	claim = 0
 	openLoopWorker(nil, sh, []Arrival{{IntendedNs: 0}}, Now(), stop, &claim, 10_000_000_000, -1, Spec{Block: "X4"}, nil)
 	close(stop)
-	pacedWriter(nil, sh, Now(), stop, 10_000_000_000, Spec{Block: "X4", PacedWriteRatePerSec: 100}, nil)
+	pacedWriter(nil, sh, Now(), stop, 10_000_000_000, Spec{Block: "X4", PacedWriteRatePerSec: 100}, nil, 0)
 	if sh.ReadsAttempted != 0 || sh.WritesAttempted != 0 {
 		t.Fatal("worker issued after window/stop")
 	}
