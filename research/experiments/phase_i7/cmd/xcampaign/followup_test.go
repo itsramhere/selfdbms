@@ -80,6 +80,10 @@ func TestExistingDesignFrozenPlans(t *testing.T) {
 		{"locks", "locks", "3323c32d053be80ca92b543509f474f1e2107e24e093b3e77c64fdd353c89159", makeLocksPlan(20261109)},
 		{"inputopen", "inputopen", "5b685feb2327ff8d9b1e72b4bc0637570f0fe0014690ec9e214e84f163893a98", makeInputopenPlan(20261110)},
 		{"followup", "followup", "394675b73698ef4afeed5af747b59970bc57cec03c66bc9c7642322ff2e04f51", makeFollowupPlan(20261108)},
+		{"realism", "realism", "e41320390c819d25fe74132d242e555e5831e063f71cba2d51eae0fc1d34681a", makeRealismPlan(20261111)},
+		{"memtable", "memtable", "8560df67fb5fae4f70f9a93ed8451e5ffa70983b049a3cfe318efd4fa8f5cad9", makeMemtablePlan(20261112)},
+		{"lowdose", "lowdose", "6e79732367539c6343fcd130c957abe5ff8a26f6ed9b2f8ef855ae593306833c", makeLowdosePlan(20261113)},
+		{"delaymode", "delaymode", "a3292283f74d9553ebfe179356bcc62552e0807d8ff46adc0b5466b2113633ca", makeDelaymodePlan(20261114)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b, err := jsonBytes(c.plan)

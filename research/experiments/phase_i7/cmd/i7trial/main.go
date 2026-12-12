@@ -287,7 +287,11 @@ func validateEnvelope(env *Envelope) error {
 	if r.TrialID != env.TrialID {
 		return fmt.Errorf("result trial_id %q != envelope %q", r.TrialID, env.TrialID)
 	}
-	if r.Operations.ReadOpsCompleted == 0 && env.Block != string(harness2.BlockX4) {
+	entryCampaign := env.Spec != nil && (env.Spec.IsLowdoseCell() || env.Spec.IsDelaymodeCell())
+	if entryCampaign && (r.Operations.ErrorOpsCount != 0 || r.LSMDiagnostics.CompactionErrors != 0 || r.LSMDiagnostics.MeasuredCompactions != 0 || r.LSMDiagnostics.CompactionSuccesses != 0) {
+		return errors.New("SUCCESS with an engine fault or unplanned compaction")
+	}
+	if r.Operations.ReadOpsCompleted == 0 && env.Block != string(harness2.BlockX4) && !entryCampaign {
 		return errors.New("SUCCESS with zero completed reads")
 	}
 	if r.Timestamps.MeasuredWindowNs <= 0 {
@@ -599,7 +603,7 @@ func checkApproval(approvalPath, gate, block string) (*Approval, error) {
 		return nil, errors.New("approval file does not set approved=true")
 	}
 	if gate == "X" {
-		if a.CampaignID != "X-readcost-v1" && a.CampaignID != "X-intervention-v1" && a.CampaignID != "X-compaction-v1" && a.CampaignID != "X-tablecount-v1" && a.CampaignID != "X-paced-v1" && a.CampaignID != "X-memtable-v1" && a.CampaignID != "X-settled-v1" && a.CampaignID != "X-followup-v1" && a.CampaignID != "X-locks-v1" && a.CampaignID != "X-inputopen-v1" && a.CampaignID != "X-realism-v1" {
+		if a.CampaignID != "X-readcost-v1" && a.CampaignID != "X-intervention-v1" && a.CampaignID != "X-compaction-v1" && a.CampaignID != "X-tablecount-v1" && a.CampaignID != "X-paced-v1" && a.CampaignID != "X-memtable-v1" && a.CampaignID != "X-settled-v1" && a.CampaignID != "X-followup-v1" && a.CampaignID != "X-locks-v1" && a.CampaignID != "X-inputopen-v1" && a.CampaignID != "X-realism-v1" && a.CampaignID != "X-lowdose-v1" && a.CampaignID != "X-delaymode-v1" {
 			return nil, errors.New("X approval campaign_id mismatch")
 		}
 		blocks := []string{"X1", "X2", "X3", "ANCHOR"}
@@ -615,7 +619,7 @@ func checkApproval(approvalPath, gate, block string) (*Approval, error) {
 		if a.CampaignID == "X-inputopen-v1" {
 			blocks = []string{"X3"}
 		}
-		if a.CampaignID == "X-locks-v1" || a.CampaignID == "X-realism-v1" {
+		if a.CampaignID == "X-locks-v1" || a.CampaignID == "X-realism-v1" || a.CampaignID == "X-lowdose-v1" || a.CampaignID == "X-delaymode-v1" {
 			blocks = []string{"X1"}
 		}
 		if !containsFold(blocks, block) {

@@ -66,6 +66,7 @@ type Config struct {
 	DataDir                   string        // Optional directory for SSTables and WAL files
 	MemtableThresholdBytes    int           // Optional flush threshold in bytes (default: 64MB if <= 0)
 	ReadPath                  ReadPathMode  // Shared SSTable point-read path (default: block reads).
+	ReadDelaySpin             bool          // Experiment-only yielding spin at every injected dose.
 	ReadIODelay               time.Duration // Experiment-only delay per block read; ignored by legacy scans.
 	CompactionOpenOutsideLock bool          // Experiment-only; false preserves opening under the start hold.
 	// InlineFlushCheck is experiment-only; false keeps the existing commit path.
@@ -84,6 +85,7 @@ func DefaultConfig() Config {
 type Manager struct {
 	syncMode                    SyncMode
 	readPath                    ReadPathMode
+	readDelaySpin               bool
 	readIODelay                 time.Duration
 	disableWALSync              atomic.Bool
 	compactionOpenOutsideLock   bool
@@ -203,6 +205,7 @@ func CreateManagerWithConfig(cfg Config) (*Manager, error) {
 	man.syncMode = cfg.Mode
 	man.readPath = cfg.ReadPath
 	man.readIODelay = cfg.ReadIODelay
+	man.readDelaySpin = cfg.ReadDelaySpin
 	man.disableWALSync.Store(cfg.DisableWALSync)
 	man.inlineFlushCheck = cfg.InlineFlushCheck
 	man.compactionOpenOutsideLock = cfg.CompactionOpenOutsideLock
@@ -248,6 +251,7 @@ func (m *Manager) newSSTableReader(filename string) (*SSTableReader, error) {
 	}
 	reader.ReadPath = m.readPath
 	reader.ReadIODelay = m.readIODelay
+	reader.ReadDelaySpin = m.readDelaySpin
 	return reader, nil
 }
 

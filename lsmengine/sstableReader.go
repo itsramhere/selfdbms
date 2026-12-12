@@ -24,8 +24,9 @@ const (
 	ReadPathDirect                         // Aligned, uncached point-read data blocks (experiment only).
 )
 
-// SSTableReader uses block reads for point lookups by default. ReadPath and
-// ReadIODelay must be configured before publishing the reader to other goroutines.
+// SSTableReader uses block reads for point lookups by default. ReadPath,
+// ReadIODelay and ReadDelaySpin must be configured before publishing the reader
+// to other goroutines.
 type SSTableReader struct {
 	File          *os.File
 	directRaw     syscall.RawConn
@@ -33,6 +34,7 @@ type SSTableReader struct {
 	Index         []IndexEntry
 	DataEndOffset int64
 	ReadPath      ReadPathMode
+	ReadDelaySpin bool          // Experiment-only; never sleep during injected read delays.
 	ReadIODelay   time.Duration // Experiment-only delay before each point-read data-block ReadAt.
 	minUserKey    []byte
 	maxUserKey    []byte
@@ -216,16 +218,22 @@ func (sst *SSTableReader) LatestValue(userKey []byte) (uint64, error) {
 // injectReadDelay uses a CPU-yielding spin for sub-millisecond waits because the
 // OS cannot block precisely for microseconds. Longer waits block in the OS for
 // all but the last 0.5 ms, then yield until the high-resolution deadline.
-func injectReadDelay(d time.Duration) {
+// The experiment-only spin option yields for the entire delay without sleeping.
+func injectReadDelay(d time.Duration, spin bool) {
+	readDelayUntil(d, spin, hrNowNanos, time.Sleep, runtime.Gosched)
+}
+
+// Function arguments provide a deterministic test seam without mutable globals.
+func readDelayUntil(d time.Duration, spin bool, now func() int64, sleep func(time.Duration), yield func()) {
 	if d <= 0 {
 		return
 	}
-	deadline := hrNowNanos() + d.Nanoseconds()
-	if d >= time.Millisecond {
-		time.Sleep(d - 500*time.Microsecond)
+	deadline := now() + d.Nanoseconds()
+	if !spin && d >= time.Millisecond {
+		sleep(d - 500*time.Microsecond)
 	}
-	for hrNowNanos() < deadline {
-		runtime.Gosched()
+	for now() < deadline {
+		yield()
 	}
 }
 
@@ -247,7 +255,7 @@ func (sst *SSTableReader) readBlock(i int, buf []byte, pointRead bool) ([]byte, 
 	if pointRead {
 		// Delay immediately before the ReadAt, within the caller's existing
 		// lock, lease, or snapshot lifetime. Open-time metadata reads bypass it.
-		injectReadDelay(sst.ReadIODelay)
+		injectReadDelay(sst.ReadIODelay, sst.ReadDelaySpin)
 		if sst.blockReadHook != nil {
 			sst.blockReadHook()
 		}

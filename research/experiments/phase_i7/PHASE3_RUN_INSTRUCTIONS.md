@@ -458,3 +458,149 @@ arithmetic cell means across all four rates, separately for sync on and off;
 no extra significance threshold is specified in the supplied protocol. The
 pooled within-rate descriptive slope uses sync-on data and rate intercepts.
 These implementation choices are also disclosed in the analysis output.
+
+## X-lowdose-v1
+
+Protocol: [X_LOWDOSE_PREREGISTRATION.md](X_LOWDOSE_PREREGISTRATION.md).
+Four X1 settings (4/16 readers, 0/20 us), second/inline commit paths,
+A/AMIN only, fifteen rounds. Each four-run entry-round shares one request seed.
+**8 cells, 240 trials**, master seed 20261113; X1 only, no Snapshot,
+no anchors, no compaction. Every attempt starts after a 20-second settling pause.
+Budget: 240 x about 32.5 seconds = **2 hours 10 minutes**, plus preflight,
+fixture/cleanup overhead and any retries. Only inline cells set inline_flush_check=true; second cells omit it.
+
+Prepare without trials, keeping binaries and dry-run artifacts under system temp:
+
+```powershell
+$lowdoseRunner = Join-Path $env:TEMP 'i7trial-lowdose.exe'
+$lowdoseDry = Join-Path $env:TEMP 'x-lowdose-v1-dry-run'
+$env:GODEBUG = 'goindex=0'
+go build -o $lowdoseRunner ./research/experiments/phase_i7/cmd/i7trial
+$env:GODEBUG = 'goindex=0'
+go run ./research/experiments/phase_i7/cmd/xcampaign -design lowdose -runner $lowdoseRunner -out $lowdoseDry -dry-run -allow-dirty
+Get-FileHash (Join-Path $lowdoseDry 'plan.json') -Algorithm SHA256
+```
+
+Expect 8 cells, 240 trials, settle_ms=20000 and the registered schedule.
+Leave PENDING_PLAN_HASH in the protocol for the operator to fill after mechanical
+verification. Dry-run preparation runs the timer self-test and records provenance;
+it launches no trials. No smoke, real campaign or commit is authorized by these
+implementation instructions.
+
+For later operator-authorized observations, freeze the protocol and runner on a
+clean tree, connect AC, close Codex/ChatGPT/WSL and other user applications, record
+Windows power mode and Defender as found, and leave the host alone. Use a separate
+fresh observation directory. Prepare its plan with the same runner and design on
+the clean tree, then approve the exact generated plan and runner hashes:
+
+```powershell
+$lowdoseCampaign = 'C:\scratch\x-lowdose-v1'
+$lowdoseApproval = Join-Path $env:TEMP 'approval-lowdose.json'
+$env:GODEBUG = 'goindex=0'
+go run ./research/experiments/phase_i7/cmd/xcampaign -design lowdose -runner $lowdoseRunner -out $lowdoseCampaign -dry-run
+$lowdosePlatform = Get-Content (Join-Path $lowdoseCampaign 'platform.json') -Raw | ConvertFrom-Json
+@{
+  campaign_id = 'X-lowdose-v1'
+  approved = $true
+  runner_sha256 = $lowdosePlatform.runner_sha256
+  plan_sha256 = $lowdosePlatform.plan_sha256
+} | ConvertTo-Json | Set-Content $lowdoseApproval -Encoding ascii
+# Only after separate operator approval and host preparation:
+$env:GODEBUG = 'goindex=0'
+go run ./research/experiments/phase_i7/cmd/xcampaign -design lowdose -runner $lowdoseRunner -out $lowdoseCampaign -approve $lowdoseApproval
+python research/experiments/analysis/x_lowdose_analyze.py --data-dir $lowdoseCampaign --output-dir (Join-Path $lowdoseCampaign 'analysis')
+```
+
+Gate X permits X1 only. Retry each engine/harness fault once; a second failure
+drops the entire entry-round from paired tests and summaries. The existing abort
+rule is more than 5% final failures after at least 40 attempted identities. Zero
+writes and shortfall remain outcomes. For W log comparisons, a zero anywhere in
+the complete entry-round adds 0.1 writes/s to every run in that unit; raw summaries
+retain zeros. q with W=0 is undefined and cannot establish a band prediction.
+Missing data requires --allow-partial and is labeled partial. Successful records
+in dropped units remain visible. Record host interactions/background activity as
+deviations; any later separately authorized mechanical smoke must be excluded
+from analysis and recorded by the operator.
+
+Analysis requires the existing NumPy/SciPy dependencies and never launches trials.
+Outputs: x_lowdose_results.json and x_lowdose_tables.md, including every prediction,
+component verdict, raw/Holm p value, descriptive metric, exclusion, missing/dropped
+unit and provenance. Equivalence uses the frozen +/-ln(1/0.90) margin and 90% paired
+log-t CI with the registered Holm family. Directional and arithmetic q predictions
+use their registered 95% CIs; additional Holm values for those are descriptive.
+Bootstrap sensitivity: 10000 paired resamples, seed 20261113. Earlier campaigns
+are descriptive comparisons only and are never pooled.
+
+## X-delaymode-v1
+
+Protocol: [X_DELAYMODE_PREREGISTRATION.md](X_DELAYMODE_PREREGISTRATION.md).
+Two X1 reader settings (4/16), d0200_spin/d2000_spin/d2000_sleep,
+A/AMIN only, ten rounds. Each six-run entry-round shares one request seed.
+**6 cells, 120 trials**, master seed 20261114; X1 only, no Snapshot,
+no anchors, no compaction. Every attempt starts after a 20-second settling pause.
+Budget: 120 x about 32.5 seconds = **1 hour 5 minutes**, plus preflight,
+fixture/cleanup overhead and any retries. Only d2000_spin sets read_delay_mode="spin". The 200 us control and
+2 ms sleep control omit it. Spin yields for the entire delay, including writer
+validation reads; it can add CPU contention and does not reproduce a device.
+
+Prepare without trials, keeping binaries and dry-run artifacts under system temp:
+
+```powershell
+$delaymodeRunner = Join-Path $env:TEMP 'i7trial-delaymode.exe'
+$delaymodeDry = Join-Path $env:TEMP 'x-delaymode-v1-dry-run'
+$env:GODEBUG = 'goindex=0'
+go build -o $delaymodeRunner ./research/experiments/phase_i7/cmd/i7trial
+$env:GODEBUG = 'goindex=0'
+go run ./research/experiments/phase_i7/cmd/xcampaign -design delaymode -runner $delaymodeRunner -out $delaymodeDry -dry-run -allow-dirty
+Get-FileHash (Join-Path $delaymodeDry 'plan.json') -Algorithm SHA256
+```
+
+Expect 6 cells, 120 trials, settle_ms=20000 and the registered schedule.
+Leave PENDING_PLAN_HASH in the protocol for the operator to fill after mechanical
+verification. Dry-run preparation runs the timer self-test and records provenance;
+it launches no trials. No smoke, real campaign or commit is authorized by these
+implementation instructions.
+
+For later operator-authorized observations, freeze the protocol and runner on a
+clean tree, connect AC, close Codex/ChatGPT/WSL and other user applications, record
+Windows power mode and Defender as found, and leave the host alone. Use a separate
+fresh observation directory. Prepare its plan with the same runner and design on
+the clean tree, then approve the exact generated plan and runner hashes:
+
+```powershell
+$delaymodeCampaign = 'C:\scratch\x-delaymode-v1'
+$delaymodeApproval = Join-Path $env:TEMP 'approval-delaymode.json'
+$env:GODEBUG = 'goindex=0'
+go run ./research/experiments/phase_i7/cmd/xcampaign -design delaymode -runner $delaymodeRunner -out $delaymodeCampaign -dry-run
+$delaymodePlatform = Get-Content (Join-Path $delaymodeCampaign 'platform.json') -Raw | ConvertFrom-Json
+@{
+  campaign_id = 'X-delaymode-v1'
+  approved = $true
+  runner_sha256 = $delaymodePlatform.runner_sha256
+  plan_sha256 = $delaymodePlatform.plan_sha256
+} | ConvertTo-Json | Set-Content $delaymodeApproval -Encoding ascii
+# Only after separate operator approval and host preparation:
+$env:GODEBUG = 'goindex=0'
+go run ./research/experiments/phase_i7/cmd/xcampaign -design delaymode -runner $delaymodeRunner -out $delaymodeCampaign -approve $delaymodeApproval
+python research/experiments/analysis/x_delaymode_analyze.py --data-dir $delaymodeCampaign --output-dir (Join-Path $delaymodeCampaign 'analysis')
+```
+
+Gate X permits X1 only. Retry each engine/harness fault once; a second failure
+drops the entire entry-round from paired tests and summaries. The existing abort
+rule is more than 5% final failures after at least 40 attempted identities. Zero
+writes and shortfall remain outcomes. For W log comparisons, a zero anywhere in
+the complete entry-round adds 0.1 writes/s to every run in that unit; raw summaries
+retain zeros. q with W=0 is undefined and cannot establish a band prediction.
+Missing data requires --allow-partial and is labeled partial. Successful records
+in dropped units remain visible. Record host interactions/background activity as
+deviations; any later separately authorized mechanical smoke must be excluded
+from analysis and recorded by the operator.
+
+Analysis requires the existing NumPy/SciPy dependencies and never launches trials.
+Outputs: x_delaymode_results.json and x_delaymode_tables.md, including every prediction,
+component verdict, raw/Holm p value, descriptive metric, exclusion, missing/dropped
+unit and provenance. Equivalence uses the frozen +/-ln(1/0.90) margin and 90% paired
+log-t CI with the registered Holm family. Directional and arithmetic q predictions
+use their registered 95% CIs; additional Holm values for those are descriptive.
+Bootstrap sensitivity: 10000 paired resamples, seed 20261114. Earlier campaigns
+are descriptive comparisons only and are never pooled.

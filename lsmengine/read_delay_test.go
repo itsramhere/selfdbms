@@ -20,7 +20,7 @@ func TestInjectReadDelayAccuracy(t *testing.T) {
 			var total int64
 			for i := range samples {
 				start := hrNowNanos()
-				injectReadDelay(delay)
+				injectReadDelay(delay, false)
 				samples[i] = hrNowNanos() - start
 				total += samples[i]
 			}

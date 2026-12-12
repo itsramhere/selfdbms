@@ -141,3 +141,31 @@ native Linux ext4/xfs replication, Linux kernel/filesystem/device recording,
 separate Linux runner approval, WSL2 rehearsal-only status and deterministic
 `x_realism_analyze.py --replication-dir` side-by-side reporting without pooling.
 No trial, smoke or commit was performed during implementation.
+
+
+`-design lowdose` selects **X-lowdose-v1**, default master seed 20261113:
+four X1 settings (4/16 readers, 0/20 us), second/inline paths, A/AMIN only,
+fifteen rounds, eight cells and 240 trials. Entry-rounds shuffle four runs and
+share a request seed; only inline sets `inline_flush_check`. A 20-second pause
+precedes every attempt; budget 240 x 32.5 s = about 2 hours 10 minutes plus overhead.
+See the [protocol](../../X_LOWDOSE_PREREGISTRATION.md) and
+[prepare/approve/run/analyse commands](../../PHASE3_RUN_INSTRUCTIONS.md#x-lowdose-v1).
+Analysis: `x_lowdose_analyze.py --data-dir <campaign> --output-dir <analysis>
+[--allow-partial]`, writing deterministic JSON and Markdown.
+
+`-design delaymode` selects **X-delaymode-v1**, default master seed 20261114:
+two X1 reader settings (4/16), d0200_spin/d2000_spin/d2000_sleep, A/AMIN only,
+ten rounds, six cells and 120 trials. Entry-rounds shuffle six runs and share a
+request seed. Only d2000_spin sets `read_delay_mode="spin"`; its yielding spin
+covers the entire delay on every point read, including writer validation.
+A 20-second pause precedes every attempt; budget 120 x 32.5 s = about 1 hour
+5 minutes plus overhead. See the [protocol](../../X_DELAYMODE_PREREGISTRATION.md)
+and [commands](../../PHASE3_RUN_INSTRUCTIONS.md#x-delaymode-v1).
+Analysis: `x_delaymode_analyze.py --data-dir <campaign> --output-dir <analysis>
+[--allow-partial]`, writing deterministic JSON and Markdown.
+
+Both designs use gate X with X1 only and omit Snapshot. Dry-run preparation uses
+`-dry-run -allow-dirty` with output under system temp. Later observations need
+separate operator approval bound to the clean runner and plan hashes. Failed
+retries drop complete entry-rounds, missing observations require partial labeling,
+and zero outcomes remain data. No campaign or smoke was run during implementation.

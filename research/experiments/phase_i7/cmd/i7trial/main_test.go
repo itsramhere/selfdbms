@@ -187,7 +187,7 @@ func TestValidateEnvelopeErrorPaths(t *testing.T) {
 func TestXApproval(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "approval.json")
 	a := Approval{CampaignID: "X-readcost-v1", Approved: true, RunnerSHA256: runtimeInfo().ExeSHA256, PlanSHA256: strings.Repeat("a", 64)}
-	for _, campaign := range []string{"X-readcost-v1", "X-intervention-v1", "X-compaction-v1", "X-tablecount-v1", "X-paced-v1", "X-memtable-v1", "X-settled-v1", "X-followup-v1", "X-locks-v1", "X-inputopen-v1", "X-realism-v1"} {
+	for _, campaign := range []string{"X-readcost-v1", "X-intervention-v1", "X-compaction-v1", "X-tablecount-v1", "X-paced-v1", "X-memtable-v1", "X-settled-v1", "X-followup-v1", "X-locks-v1", "X-inputopen-v1", "X-realism-v1", "X-lowdose-v1", "X-delaymode-v1"} {
 		a.CampaignID = campaign
 		b, _ := json.Marshal(a)
 		if err := os.WriteFile(path, b, 0644); err != nil {
@@ -207,7 +207,7 @@ func TestXApproval(t *testing.T) {
 		if campaign == "X-inputopen-v1" {
 			blocks, rejected = []string{"X3"}, "X1"
 		}
-		if campaign == "X-locks-v1" || campaign == "X-realism-v1" {
+		if campaign == "X-locks-v1" || campaign == "X-realism-v1" || campaign == "X-lowdose-v1" || campaign == "X-delaymode-v1" {
 			blocks, rejected = []string{"X1"}, "X4"
 		}
 		if _, err := checkApproval(path, "X", rejected); err == nil {
@@ -217,6 +217,13 @@ func TestXApproval(t *testing.T) {
 			for _, block := range []string{"X1", "X2", "X4", "ANCHOR", "E1"} {
 				if _, err := checkApproval(path, "X", block); err == nil {
 					t.Fatalf("inputopen authorized %s", block)
+				}
+			}
+		}
+		if campaign == "X-lowdose-v1" || campaign == "X-delaymode-v1" {
+			for _, block := range []string{"X2", "X3", "X4", "ANCHOR", "E1"} {
+				if _, err := checkApproval(path, "X", block); err == nil {
+					t.Fatalf("%s authorized %s", campaign, block)
 				}
 			}
 		}
@@ -257,5 +264,31 @@ func TestX4ZeroReadsAreAnOutcome(t *testing.T) {
 	e.Result.Operations.ValidationErrorCount = 1
 	if err := validateEnvelope(e); err == nil {
 		t.Fatal("validation fault accepted")
+	}
+}
+
+func TestEntryCampaignEnvelopeOutcomes(t *testing.T) {
+	for _, s := range []harness2.Spec{
+		{Block: "X1", Cell: "LD_r04_d0000_second", Arm: "A", ReaderConcurrency: 4, WriterConcurrency: 1},
+		{Block: "X1", Cell: "DM_r04_d2000_spin", Arm: "AMIN", ReaderConcurrency: 4, WriterConcurrency: 1, ReadIODelayUs: 2000, ReadDelayMode: "spin"},
+	} {
+		e := validEnvelope()
+		e.Block, e.Arm = s.Block, s.Arm
+		s.TrialID = e.TrialID
+		e.Spec = &s
+		e.Result.Operations.ReadOpsCompleted = 0
+		e.Result.Operations.WriteOpsCompleted = 0
+		if err := validateEnvelope(e); err != nil {
+			t.Fatal(err)
+		}
+		e.Result.Operations.ErrorOpsCount = 1
+		if err := validateEnvelope(e); err == nil {
+			t.Fatal("engine fault accepted")
+		}
+		e.Result.Operations.ErrorOpsCount = 0
+		e.Result.LSMDiagnostics.MeasuredCompactions = 1
+		if err := validateEnvelope(e); err == nil {
+			t.Fatal("unplanned compaction accepted")
+		}
 	}
 }

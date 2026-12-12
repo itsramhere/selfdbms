@@ -84,6 +84,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		Mode:                      lsmMode,
 		ReadPath:                  readPath,
 		ReadIODelay:               time.Duration(spec.ReadIODelayUs) * time.Microsecond,
+		ReadDelaySpin:             spec.ReadDelayMode == "spin",
 		DisableWALSync:            !spec.WalSync,
 		InlineFlushCheck:          spec.InlineFlushCheck,
 		CompactionOpenOutsideLock: spec.CompactionOpenOutsideLock,
@@ -305,7 +306,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		for w := 0; w < spec.WriterConcurrency; w++ {
 			wg.Add(1)
 			sh := newShard(perShardCap)
-			if spec.IsLocksCell() {
+			if spec.IsLocksCell() || spec.IsLowdoseCell() || spec.IsDelaymodeCell() {
 				sh.WriteHistogram, sh.WriteLateHistogram = &Histogram{}, &Histogram{}
 			}
 			go func(sh *Shard, worker int) {
@@ -395,7 +396,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 	resp := MergeResponses(shards)
 	res.LatencyRead = Stats(service)
 	res.LatencyResponse = Stats(resp)
-	if spec.IsLocksCell() {
+	if spec.IsLocksCell() || spec.IsLowdoseCell() || spec.IsDelaymodeCell() {
 		var inWindow, late Histogram
 		for _, sh := range shards {
 			inWindow.Merge(sh.WriteHistogram)
@@ -566,7 +567,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		res.Error = "data dir removal: " + rmErr.Error()
 	}
 
-	if spec.Block == string(BlockX4) && tot.ReadsError+tot.WritesError > 0 && res.Error == "" {
+	if (spec.Block == string(BlockX4) || spec.IsLowdoseCell() || spec.IsDelaymodeCell()) && tot.ReadsError+tot.WritesError > 0 && res.Error == "" {
 		res.Status = "FAILED"
 		res.Error = fmt.Sprintf("%d engine operation error(s)", tot.ReadsError+tot.WritesError)
 	}

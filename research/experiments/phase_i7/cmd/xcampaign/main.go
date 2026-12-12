@@ -62,7 +62,7 @@ func main() {
 	flag.StringVar(&o.runner, "runner", "", "path to i7trial executable (required)")
 	flag.StringVar(&o.out, "out", "", "empty results root or existing X campaign (required)")
 	flag.StringVar(&o.data, "data", "", "scratch data root (default <out>/data)")
-	flag.StringVar(&o.design, "design", "readcost", "campaign design: readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism")
+	flag.StringVar(&o.design, "design", "readcost", "campaign design: readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode")
 	flag.Uint64Var(&o.master, "master-seed", 20261030, "paired design master seed")
 	flag.BoolVar(&o.dry, "dry-run", false, "print and persist plan and preflight; launch no trials")
 	flag.IntVar(&o.limit, "limit", 0, "execute at most N unfinished trials (0 = all)")
@@ -90,6 +90,12 @@ func main() {
 	}
 	if !masterSet && o.design == "settled" {
 		o.master = 20261107
+	}
+	if !masterSet && o.design == "lowdose" {
+		o.master = 20261113
+	}
+	if !masterSet && o.design == "delaymode" {
+		o.master = 20261114
 	}
 	if !masterSet && o.design == "memtable" {
 		o.master = 20261112
@@ -228,7 +234,7 @@ func preflight(ctx context.Context, o options, runnerHash, planHash, selectedCam
 	if selectedCampaign == "X-inputopen-v1" {
 		requiredBlocks = []string{"X3"}
 	}
-	if selectedCampaign == "X-locks-v1" || selectedCampaign == "X-realism-v1" {
+	if selectedCampaign == "X-locks-v1" || selectedCampaign == "X-realism-v1" || selectedCampaign == "X-lowdose-v1" || selectedCampaign == "X-delaymode-v1" {
 		requiredBlocks = []string{"X1"}
 	}
 	if selectedCampaign == "X-paced-v1" || selectedCampaign == "X-settled-v1" || selectedCampaign == "X-followup-v1" || selectedCampaign == "X-memtable-v1" {
@@ -321,6 +327,10 @@ func run(ctx context.Context, o options, w io.Writer) error {
 		plan = makeInterventionPlan(o.master)
 	case "compaction":
 		plan = makeCompactionPlan(o.master)
+	case "lowdose":
+		plan = makeLowdosePlan(o.master)
+	case "delaymode":
+		plan = makeDelaymodePlan(o.master)
 	case "memtable":
 		plan = makeMemtablePlan(o.master)
 	case "followup":
@@ -338,7 +348,7 @@ func run(ctx context.Context, o options, w io.Writer) error {
 	case "tablecount":
 		plan = makeTablecountPlan(o.master)
 	default:
-		return fmt.Errorf("unknown design %q; expected readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism", o.design)
+		return fmt.Errorf("unknown design %q; expected readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode", o.design)
 	}
 	b, err := jsonBytes(plan)
 	if err != nil {
@@ -372,7 +382,10 @@ func run(ctx context.Context, o options, w io.Writer) error {
 			s := c.Spec
 			fmt.Fprintf(w, "%-20s %-5s %7d %-12s %9d %8d %7d %6d %11d %6d %10d\n", c.ID, s.Block, s.ReaderConcurrency, s.ReadPath, s.ReadIODelayUs, s.MemtableThresholdBytes, s.WriterConcurrency, s.PublicationEvents, s.CompactionTriggerMs, s.InitialSSTableCount, s.InitialKeysPerSSTable)
 		}
-		if plan.CampaignID == "X-realism-v1" {
+		if plan.CampaignID == "X-lowdose-v1" || plan.CampaignID == "X-delaymode-v1" {
+			eta := time.Duration(len(plan.Trials)) * (time.Duration(plan.SettleMs)*time.Millisecond + 12500*time.Millisecond)
+			fmt.Fprintf(w, "Total: %d cells; %d trials; pause %d ms before every attempt; ETA at 12.5s/trial plus pause: %s\n", len(plan.Cells), len(plan.Trials), plan.SettleMs, eta)
+		} else if plan.CampaignID == "X-realism-v1" {
 			eta := time.Duration(len(plan.Trials)) * (time.Duration(plan.SettleMs)*time.Millisecond + 12500*time.Millisecond)
 			fmt.Fprintf(w, "Total: %d cells; %d trials; pause %d ms before every attempt; ETA: %s (budget about 2.3 hours)\n", len(plan.Cells), len(plan.Trials), plan.SettleMs, eta)
 		} else if plan.CampaignID == "X-inputopen-v1" {
@@ -422,7 +435,11 @@ func resultStatus(path string, s harness2.Spec) string {
 		return "FAILED"
 	}
 	r := e.Result
-	if r.Status != "SUCCESS" || r.TrialID != s.TrialID || (r.Operations.ReadOpsCompleted == 0 && s.Block != string(harness2.BlockX4)) || r.Operations.ValidationErrorCount != 0 || r.Timestamps.MeasuredWindowNs <= 0 || (s.IsX() && r.LSMDiagnostics.CompactionErrors > 0) {
+	entryCampaign := s.IsLowdoseCell() || s.IsDelaymodeCell()
+	if entryCampaign && (r.Operations.ErrorOpsCount != 0 || r.LSMDiagnostics.MeasuredCompactions != 0 || r.LSMDiagnostics.CompactionSuccesses != 0) {
+		return "FAILED"
+	}
+	if r.Status != "SUCCESS" || r.TrialID != s.TrialID || (r.Operations.ReadOpsCompleted == 0 && s.Block != string(harness2.BlockX4) && !entryCampaign) || r.Operations.ValidationErrorCount != 0 || r.Timestamps.MeasuredWindowNs <= 0 || (s.IsX() && r.LSMDiagnostics.CompactionErrors > 0) {
 		return "FAILED"
 	}
 	return "SUCCESS"

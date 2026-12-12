@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"owndbms/lsmengine"
@@ -107,6 +108,7 @@ type Spec struct {
 	PersistReadHistogram      bool   `json:"persist_read_histogram,omitempty"`
 	LockPolicy                string `json:"lock_policy,omitempty"`
 	WriteKeyDomain            string `json:"write_key_domain,omitempty"`
+	ReadDelayMode             string `json:"read_delay_mode,omitempty"`
 }
 
 // Mode returns the driver mode implied by the block and cell.
@@ -123,6 +125,14 @@ const (
 // ResolveMode classifies a spec. An unsupported combination returns an error so
 // the runner fails closed instead of silently running a different experiment.
 func (s Spec) ResolveMode() (Mode, error) {
+	if s.ReadDelayMode != "" {
+		if s.ReadDelayMode != "spin" {
+			return 0, errf("unknown read_delay_mode %q", s.ReadDelayMode)
+		}
+		if s.Block != "X1" || s.ReadIODelayUs < 1000 || !strings.HasPrefix(s.Cell, "DM_") {
+			return 0, errf("read_delay_mode spin requires X1, delay >= 1000 us and a DM_ cell")
+		}
+	}
 	if s.WriteKeyDomain != "" {
 		if s.WriteKeyDomain != "shadow" {
 			return 0, errf("unknown write_key_domain %q", s.WriteKeyDomain)
