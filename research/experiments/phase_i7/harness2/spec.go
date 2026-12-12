@@ -109,6 +109,17 @@ type Spec struct {
 	LockPolicy                string `json:"lock_policy,omitempty"`
 	WriteKeyDomain            string `json:"write_key_domain,omitempty"`
 	ReadDelayMode             string `json:"read_delay_mode,omitempty"`
+	// ReaderDelayUs and WriterValidationDelayUs split read_io_delay_us by caller.
+	// Absent means read_io_delay_us, so earlier specs keep one shared delay; zero
+	// is an explicit treatment.
+	ReaderDelayUs           *int `json:"reader_delay_us,omitempty"`
+	WriterValidationDelayUs *int `json:"writer_validation_delay_us,omitempty"`
+	// PhaseStats times lock waits, holds and the work between them, and keeps only
+	// moments. TracePhases also keeps each operation's boundaries in per-worker
+	// rings of TraceRing records (0 = default) and exports them after the window.
+	PhaseStats  bool `json:"phase_stats,omitempty"`
+	TracePhases bool `json:"trace_phases,omitempty"`
+	TraceRing   int  `json:"trace_ring,omitempty"`
 }
 
 // Mode returns the driver mode implied by the block and cell.
@@ -164,6 +175,12 @@ func (s Spec) ResolveMode() (Mode, error) {
 	}
 	if _, err := s.ResolveReadPath(); err != nil {
 		return 0, err
+	}
+	if (s.PhaseStats || s.TracePhases) && (!s.IsX() || s.ReadPath == "legacy_scan") {
+		return 0, errf("phase_stats and trace_phases require an X block and a block read path")
+	}
+	if s.TraceRing < 0 || s.TraceRing > maxTraceRing || (s.TraceRing != 0 && !s.TracePhases) {
+		return 0, errf("trace_ring requires trace_phases and a value in [0, %d], got %d", maxTraceRing, s.TraceRing)
 	}
 	// X requires true rather than relying on a missing JSON bool's zero value.
 	if s.IsX() && !s.WalSync && !s.DiagTrace {
@@ -246,6 +263,20 @@ func (s Spec) IsLocksCell() bool {
 func (s Spec) ResolveReadPath() (lsmengine.ReadPathMode, error) {
 	if s.ReadIODelayUs < 0 || int64(s.ReadIODelayUs) > math.MaxInt64/int64(time.Microsecond) {
 		return 0, errf("invalid read_io_delay_us %d", s.ReadIODelayUs)
+	}
+	for _, split := range []struct {
+		name string
+		us   *int
+	}{{"reader_delay_us", s.ReaderDelayUs}, {"writer_validation_delay_us", s.WriterValidationDelayUs}} {
+		if split.us == nil {
+			continue
+		}
+		if !s.IsX() || *split.us < 0 || int64(*split.us) > math.MaxInt64/int64(time.Microsecond) {
+			return 0, errf("%s requires an X block and a non-negative delay, got %d", split.name, *split.us)
+		}
+		if *split.us > 0 && s.ReadPath != "" && s.ReadPath != "block" {
+			return 0, errf("%s > 0 requires read_path block, got %q", split.name, s.ReadPath)
+		}
 	}
 	switch s.ReadPath {
 	case "", "block":
@@ -448,6 +479,8 @@ type TrialResult struct {
 	Error           string                      `json:"error,omitempty"`
 
 	StallDiagnostics *StallDiagnostics `json:"stall_diagnostics,omitempty"`
+	PhaseStats       *PhaseStats       `json:"phase_stats,omitempty"`
+	PhaseTrace       *PhaseTrace       `json:"phase_trace,omitempty"`
 }
 
 // helperError keeps error construction in one place.

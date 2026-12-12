@@ -4,6 +4,7 @@
 //
 //	i7trial -selftest                       -> platform + timer + affinity JSON, no trial
 //	i7trial -smoke -mode A|AMIN|B -out F    -> tiny functional trial on the host FS
+//	i7trial -adhoc -mode A|AMIN|B -out F    -> one flag-configured X trial, never a campaign trial
 //	i7trial -spec S.json -out F -gate G4 -approval A.json
 //
 // Execution is refused unless an approval file authorizes the exact gate,
@@ -18,6 +19,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -119,6 +121,7 @@ func main() {
 		affinity = flag.String("affinity", "", "expected affinity mask, hex (recorded only)")
 		gitRev   = flag.String("git-rev", "", "source revision recorded in the trial")
 	)
+	adhoc := registerAdhocFlags(flag.CommandLine)
 	flag.Parse()
 
 	rt := runtimeInfo()
@@ -130,6 +133,13 @@ func main() {
 	case *smoke:
 		runSmoke(rt, *modeFlag, *outPath, *platform, *gitRev, *keepData)
 		return
+	case adhoc.enabled:
+		os.Exit(runAdhoc(rt, adhoc, *modeFlag, *outPath, *platform, *gitRev))
+	}
+	if used := adhoc.set(flag.CommandLine); len(used) > 0 {
+		// A campaign trial runs exactly what its approved spec says.
+		fmt.Fprintf(os.Stderr, "flags %v need -adhoc; a spec trial takes its treatment from the spec\n", used)
+		os.Exit(exitUsage)
 	}
 
 	if *specPath == "" || *outPath == "" {
@@ -245,6 +255,13 @@ func runSpec(rt RuntimeInfo, specPath, outPath, platformPath, gitRev, gate, appr
 		}
 	}
 
+	if res != nil && res.PhaseTrace != nil {
+		if err := writePhaseTrace(outPath, res.PhaseTrace); err != nil {
+			env.Status = "FAILED"
+			env.Error = "phase trace: " + err.Error()
+		}
+	}
+
 	if !keepData {
 		if rmErr := os.RemoveAll(spec.DataDir); rmErr == nil {
 			env.DataDirRemoved = true
@@ -266,6 +283,22 @@ func runSpec(rt RuntimeInfo, specPath, outPath, platformPath, gitRev, gate, appr
 		os.Exit(exitTrialFailed)
 	}
 	os.Exit(exitOK)
+}
+
+// writePhaseTrace stores the trace beside the envelope and records its name and
+// hash, so the envelope identifies the exact rows it describes.
+func writePhaseTrace(outPath string, t *harness2.PhaseTrace) error {
+	path := strings.TrimSuffix(outPath, filepath.Ext(outPath)) + "_phases.csv.gz"
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	h := sha256.New()
+	if err := errors.Join(t.WriteCSV(io.MultiWriter(f, h)), f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	t.File, t.SHA256 = filepath.Base(path), hex.EncodeToString(h.Sum(nil))
+	return nil
 }
 
 // validateEnvelope is the fail-closed check the driver also performs, so a

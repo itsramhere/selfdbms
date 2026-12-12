@@ -83,7 +83,7 @@ func TestReadPathEquivalence(t *testing.T) {
 	straddles := 0
 	var previousLast []byte
 	for i := range block.Index {
-		data, err := block.readBlock(i, nil, false)
+		data, err := block.readBlock(i, nil, false, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

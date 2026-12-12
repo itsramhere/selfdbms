@@ -675,14 +675,14 @@ func (m *Manager) publishFlushLockedApproachB(mem *Memtable, newSR *SharedReader
 // getApproachB executes a point read under Approach B.
 // Inspects active and frozen Memtables under short Manager.Mu.RLock(), pins the active snapshot,
 // releases Manager.Mu, and performs all SSTable block reads and binary searches with ZERO locks held.
-func (m *Manager) getApproachB(key string, readTs uint64) (string, error) {
+func (m *Manager) getApproachB(key string, readTs uint64, tr *ReadTrace) (string, error) {
 	byteKey := []byte(key)
 
 	// Step 1: Memory Tier Inspection + Snapshot Pinning under short m.Mu.RLock()
-	m.rLock()
+	m.rLockTraced(tr)
 	csStart := m.readCSStart()
 	if m.state != EngineOpen {
-		m.rUnlockObserved(SyncModeApproachB, csStart)
+		m.rUnlockTraced(SyncModeApproachB, csStart, tr)
 		return "", ErrClosed
 	}
 
@@ -694,14 +694,14 @@ func (m *Manager) getApproachB(key string, readTs uint64) (string, error) {
 	sol, err := m.Mem.Get(byteKey, readTs)
 	if err == nil {
 		m.memtablePointReads.Add(1)
-		m.rUnlockObserved(SyncModeApproachB, csStart)
+		m.rUnlockTraced(SyncModeApproachB, csStart, tr)
 		return string(sol), nil
 	} else if errors.Is(err, ErrKeyDeleted) {
 		m.memtablePointReads.Add(1)
-		m.rUnlockObserved(SyncModeApproachB, csStart)
+		m.rUnlockTraced(SyncModeApproachB, csStart, tr)
 		return "Key is Deleted", err
 	} else if !errors.Is(err, ErrNotFound) {
-		m.rUnlockObserved(SyncModeApproachB, csStart)
+		m.rUnlockTraced(SyncModeApproachB, csStart, tr)
 		return "", err
 	}
 
@@ -710,21 +710,21 @@ func (m *Manager) getApproachB(key string, readTs uint64) (string, error) {
 		val, err := m.Frozenmem[i].Get(byteKey, readTs)
 		if err == nil {
 			m.memtablePointReads.Add(1)
-			m.rUnlockObserved(SyncModeApproachB, csStart)
+			m.rUnlockTraced(SyncModeApproachB, csStart, tr)
 			return string(val), nil
 		} else if errors.Is(err, ErrKeyDeleted) {
 			m.memtablePointReads.Add(1)
-			m.rUnlockObserved(SyncModeApproachB, csStart)
+			m.rUnlockTraced(SyncModeApproachB, csStart, tr)
 			return " ", err
 		} else if !errors.Is(err, ErrNotFound) {
-			m.rUnlockObserved(SyncModeApproachB, csStart)
+			m.rUnlockTraced(SyncModeApproachB, csStart, tr)
 			return "", err
 		}
 	}
 
 	// 1c. Pin current disk snapshot before releasing m.Mu!
 	snap, err := m.acquireSnapshotLocked()
-	m.rUnlockObserved(SyncModeApproachB, csStart) // CRUCIAL: Release Manager.Mu before ANY slow disk I/O!
+	m.rUnlockTraced(SyncModeApproachB, csStart, tr) // CRUCIAL: Release Manager.Mu before ANY slow disk I/O!
 
 	if err != nil {
 		return "", err
@@ -743,7 +743,7 @@ func (m *Manager) getApproachB(key string, readTs uint64) (string, error) {
 		if sr == nil || sr.Reader == nil {
 			return "", errors.New("corrupted snapshot: nil reader encountered")
 		}
-		val, err := sr.Reader.Get(byteKey, readTs)
+		val, err := sr.Reader.get(byteKey, readTs, tr)
 		if err == nil {
 			m.sstablePointReads.Add(1)
 			return string(val), nil

@@ -24,12 +24,16 @@ const spinWindow = 1500 * time.Microsecond
 // Now returns a QPC timestamp.
 func Now() harness.PrecisionTime { return harness.NowPrecision() }
 
+// clockOrigin is fixed at process start. A zero PrecisionTime is a valid origin
+// only on Windows, where it means counter value 0. Elsewhere it is year 1, and
+// time.Since saturates, so every duration measured from it would be zero.
+var clockOrigin = harness.NowPrecision()
+
 // qpcElapsedNanos is the monotonic nanosecond clock injected into the engine's
-// synchronization instrumentation. It reads the same QPC counter the trial
-// window uses (base count 0, so the value is nanoseconds since the counter
-// origin), keeping engine-side durations on one timeline with the harness.
+// synchronization instrumentation. It reads the same clock the trial window
+// uses, keeping engine-side durations on one timeline with the harness.
 func qpcElapsedNanos() int64 {
-	return harness.SincePrecisionNanos(harness.PrecisionTime{})
+	return harness.SincePrecisionNanos(clockOrigin)
 }
 
 // ElapsedNs returns nanoseconds since base.
