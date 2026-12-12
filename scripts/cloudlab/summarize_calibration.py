@@ -9,7 +9,7 @@ from pathlib import Path
 
 FIELDS = ('run', 'arm', 'writers', 'k_config', 'delay', 'repeat', 'status',
           'read_ops_per_sec', 'write_ops_per_sec', 'q', 'k_measured',
-          'writer_share_cv', 'measured_flushes', 'errors')
+          'writer_share_cv', 'hold_share', 'measured_flushes', 'errors')
 
 
 def row(path, planned):
@@ -17,7 +17,9 @@ def row(path, planned):
     res = env.get('result') or {}
     cpl = res.get('coupling') or {}
     tp = res.get('throughput') or {}
-    return dict(planned, status=env.get('status'),
+    hold = ((res.get('phase_stats') or {}).get('commit_lock_hold') or {}).get('mean_ns')
+    w = tp.get('write_ops_per_sec')
+    return dict(planned, status=env.get('status'), hold_share=hold*w/1e9 if hold is not None and w else None,
                 read_ops_per_sec=tp.get('read_ops_per_sec'), write_ops_per_sec=tp.get('write_ops_per_sec'),
                 q=cpl.get('q'), k_measured=cpl.get('k'), writer_share_cv=cpl.get('writer_share_cv'),
                 measured_flushes=(res.get('lsm_diagnostics') or {}).get('measured_flushes'),
@@ -39,7 +41,7 @@ def main(out):
     for r in rows:
         if r['status'] == 'SUCCESS':
             cells[(r['arm'], r['writers'], r['k_config'], r['delay'])].append(r)
-    keys = ('read_ops_per_sec', 'write_ops_per_sec', 'q', 'k_measured')
+    keys = ('read_ops_per_sec', 'write_ops_per_sec', 'q', 'k_measured', 'hold_share')
     with open(out/'summary_cells.csv', 'w', newline='') as f:
         w = csv.writer(f)
         w.writerow(['arm', 'writers', 'k_config', 'delay', 'n'] + [f'mean_{k}' for k in keys] + ['max_flushes'])

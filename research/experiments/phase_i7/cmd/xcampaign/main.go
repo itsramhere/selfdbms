@@ -24,7 +24,7 @@ type options struct {
 	design                      string
 	master                      uint64
 	dry, allowDirty             bool
-	limit                       int
+	limit, settleMs             int
 	timeout                     time.Duration
 }
 
@@ -62,13 +62,14 @@ func main() {
 	flag.StringVar(&o.runner, "runner", "", "path to i7trial executable (required)")
 	flag.StringVar(&o.out, "out", "", "empty results root or existing X campaign (required)")
 	flag.StringVar(&o.data, "data", "", "scratch data root (default <out>/data)")
-	flag.StringVar(&o.design, "design", "readcost", "campaign design: readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode")
+	flag.StringVar(&o.design, "design", "readcost", "campaign design: readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode|clcoupling|cltrace|clwriters|clnvme")
 	flag.Uint64Var(&o.master, "master-seed", 20261030, "paired design master seed")
 	flag.BoolVar(&o.dry, "dry-run", false, "print and persist plan and preflight; launch no trials")
 	flag.IntVar(&o.limit, "limit", 0, "execute at most N unfinished trials (0 = all)")
 	flag.StringVar(&o.approval, "approve", "", "approval JSON bound to runner and plan hashes")
 	flag.DurationVar(&o.timeout, "trial-timeout", 120*time.Second, "per-process timeout")
 	flag.BoolVar(&o.allowDirty, "allow-dirty", false, "permit and record a dirty worktree")
+	flag.IntVar(&o.settleMs, "settle-ms", -1, "pause before every attempt in ms, CloudLab designs only (default 20000); recorded in the plan")
 	flag.Parse()
 	masterSet := false
 	flag.Visit(func(f *flag.Flag) {
@@ -111,6 +112,9 @@ func main() {
 	}
 	if !masterSet && o.design == "realism" {
 		o.master = 20261111
+	}
+	if d, ok := cloudlabDesignFor(o.design); ok && !masterSet {
+		o.master = d.master
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -234,7 +238,7 @@ func preflight(ctx context.Context, o options, runnerHash, planHash, selectedCam
 	if selectedCampaign == "X-inputopen-v1" {
 		requiredBlocks = []string{"X3"}
 	}
-	if selectedCampaign == "X-locks-v1" || selectedCampaign == "X-realism-v1" || selectedCampaign == "X-lowdose-v1" || selectedCampaign == "X-delaymode-v1" {
+	if selectedCampaign == "X-locks-v1" || selectedCampaign == "X-realism-v1" || selectedCampaign == "X-lowdose-v1" || selectedCampaign == "X-delaymode-v1" || isCloudlabCampaign(selectedCampaign) {
 		requiredBlocks = []string{"X1"}
 	}
 	if selectedCampaign == "X-paced-v1" || selectedCampaign == "X-settled-v1" || selectedCampaign == "X-followup-v1" || selectedCampaign == "X-memtable-v1" {
@@ -348,7 +352,18 @@ func run(ctx context.Context, o options, w io.Writer) error {
 	case "tablecount":
 		plan = makeTablecountPlan(o.master)
 	default:
-		return fmt.Errorf("unknown design %q; expected readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode", o.design)
+		d, ok := cloudlabDesignFor(o.design)
+		if !ok {
+			return fmt.Errorf("unknown design %q; expected readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode|clcoupling|cltrace|clwriters|clnvme", o.design)
+		}
+		settle := int64(o.settleMs)
+		if settle < 0 {
+			settle = settledPauseMs
+		}
+		plan = makeCloudlabPlan(d, o.master, settle)
+	}
+	if o.settleMs >= 0 && !isCloudlabCampaign(plan.CampaignID) {
+		return errors.New("-settle-ms applies to CloudLab designs only; earlier designs keep their frozen pause")
 	}
 	b, err := jsonBytes(plan)
 	if err != nil {
@@ -382,7 +397,13 @@ func run(ctx context.Context, o options, w io.Writer) error {
 			s := c.Spec
 			fmt.Fprintf(w, "%-20s %-5s %7d %-12s %9d %8d %7d %6d %11d %6d %10d\n", c.ID, s.Block, s.ReaderConcurrency, s.ReadPath, s.ReadIODelayUs, s.MemtableThresholdBytes, s.WriterConcurrency, s.PublicationEvents, s.CompactionTriggerMs, s.InitialSSTableCount, s.InitialKeysPerSSTable)
 		}
-		if plan.CampaignID == "X-lowdose-v1" || plan.CampaignID == "X-delaymode-v1" {
+		if isCloudlabCampaign(plan.CampaignID) {
+			var total time.Duration
+			for _, t := range plan.Trials {
+				total += time.Duration(plan.SettleMs+int64(t.WarmupDurationMs+t.MeasurementDurationMs+t.CooldownDurationMs+300)) * time.Millisecond
+			}
+			fmt.Fprintf(w, "Total: %d cells; %d trials; pause %d ms before every attempt; ETA at window+warmup+cooldown+0.3s plus pause: %s\n", len(plan.Cells), len(plan.Trials), plan.SettleMs, total)
+		} else if plan.CampaignID == "X-lowdose-v1" || plan.CampaignID == "X-delaymode-v1" {
 			eta := time.Duration(len(plan.Trials)) * (time.Duration(plan.SettleMs)*time.Millisecond + 12500*time.Millisecond)
 			fmt.Fprintf(w, "Total: %d cells; %d trials; pause %d ms before every attempt; ETA at 12.5s/trial plus pause: %s\n", len(plan.Cells), len(plan.Trials), plan.SettleMs, eta)
 		} else if plan.CampaignID == "X-realism-v1" {
@@ -435,7 +456,7 @@ func resultStatus(path string, s harness2.Spec) string {
 		return "FAILED"
 	}
 	r := e.Result
-	entryCampaign := s.IsLowdoseCell() || s.IsDelaymodeCell()
+	entryCampaign := s.IsLowdoseCell() || s.IsDelaymodeCell() || s.IsCloudlabCell()
 	if entryCampaign && (r.Operations.ErrorOpsCount != 0 || r.LSMDiagnostics.MeasuredCompactions != 0 || r.LSMDiagnostics.CompactionSuccesses != 0) {
 		return "FAILED"
 	}

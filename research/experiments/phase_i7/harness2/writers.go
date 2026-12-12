@@ -69,6 +69,9 @@ type WriterStats struct {
 	CommitLockHold        *DurationMoments `json:"commit_lock_hold,omitempty"`
 	FlushCheckLockWait    *DurationMoments `json:"flush_check_lock_wait,omitempty"`
 	AcquisitionsPerCommit float64          `json:"acquisitions_per_commit,omitempty"`
+	// LatencyWrite covers this writer's successful in-window commits, in cells
+	// that record write histograms.
+	LatencyWrite *LatencyStats `json:"latency_write_nanos,omitempty"`
 }
 
 // Coupling holds the reads-per-reader-per-commit ratio q = R/(rW), where R and
@@ -96,6 +99,10 @@ func perWriterStats(writers []*Shard, secs float64) []WriterStats {
 			Worker: w, Attempted: sh.WritesAttempted, CompletedInWindow: sh.WritesCompletedInWindow,
 			CompletedLate: sh.WritesCompletedLate, Errors: sh.WritesError, ConflictAborts: sh.WriteConflictAborts,
 			WriteOpsPerSec: float64(sh.WritesCompletedInWindow) / secs,
+		}
+		if sh.WriteHistogram != nil {
+			st := sh.WriteHistogram.Stats()
+			ws.LatencyWrite = &st
 		}
 		if p := sh.Phases; p != nil {
 			wait, hold, flush := p.stats[phaseCommitWait].summary(), p.stats[phaseCommitHold].summary(), p.stats[phaseFlushWait].summary()

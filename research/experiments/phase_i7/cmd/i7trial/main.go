@@ -320,7 +320,7 @@ func validateEnvelope(env *Envelope) error {
 	if r.TrialID != env.TrialID {
 		return fmt.Errorf("result trial_id %q != envelope %q", r.TrialID, env.TrialID)
 	}
-	entryCampaign := env.Spec != nil && (env.Spec.IsLowdoseCell() || env.Spec.IsDelaymodeCell())
+	entryCampaign := env.Spec != nil && (env.Spec.IsLowdoseCell() || env.Spec.IsDelaymodeCell() || env.Spec.IsCloudlabCell())
 	if entryCampaign && (r.Operations.ErrorOpsCount != 0 || r.LSMDiagnostics.CompactionErrors != 0 || r.LSMDiagnostics.MeasuredCompactions != 0 || r.LSMDiagnostics.CompactionSuccesses != 0) {
 		return errors.New("SUCCESS with an engine fault or unplanned compaction")
 	}
@@ -636,7 +636,7 @@ func checkApproval(approvalPath, gate, block string) (*Approval, error) {
 		return nil, errors.New("approval file does not set approved=true")
 	}
 	if gate == "X" {
-		if a.CampaignID != "X-readcost-v1" && a.CampaignID != "X-intervention-v1" && a.CampaignID != "X-compaction-v1" && a.CampaignID != "X-tablecount-v1" && a.CampaignID != "X-paced-v1" && a.CampaignID != "X-memtable-v1" && a.CampaignID != "X-settled-v1" && a.CampaignID != "X-followup-v1" && a.CampaignID != "X-locks-v1" && a.CampaignID != "X-inputopen-v1" && a.CampaignID != "X-realism-v1" && a.CampaignID != "X-lowdose-v1" && a.CampaignID != "X-delaymode-v1" {
+		if a.CampaignID != "X-readcost-v1" && a.CampaignID != "X-intervention-v1" && a.CampaignID != "X-compaction-v1" && a.CampaignID != "X-tablecount-v1" && a.CampaignID != "X-paced-v1" && a.CampaignID != "X-memtable-v1" && a.CampaignID != "X-settled-v1" && a.CampaignID != "X-followup-v1" && a.CampaignID != "X-locks-v1" && a.CampaignID != "X-inputopen-v1" && a.CampaignID != "X-realism-v1" && a.CampaignID != "X-lowdose-v1" && a.CampaignID != "X-delaymode-v1" && !isCloudlabCampaign(a.CampaignID) {
 			return nil, errors.New("X approval campaign_id mismatch")
 		}
 		blocks := []string{"X1", "X2", "X3", "ANCHOR"}
@@ -652,7 +652,7 @@ func checkApproval(approvalPath, gate, block string) (*Approval, error) {
 		if a.CampaignID == "X-inputopen-v1" {
 			blocks = []string{"X3"}
 		}
-		if a.CampaignID == "X-locks-v1" || a.CampaignID == "X-realism-v1" || a.CampaignID == "X-lowdose-v1" || a.CampaignID == "X-delaymode-v1" {
+		if a.CampaignID == "X-locks-v1" || a.CampaignID == "X-realism-v1" || a.CampaignID == "X-lowdose-v1" || a.CampaignID == "X-delaymode-v1" || isCloudlabCampaign(a.CampaignID) {
 			blocks = []string{"X1"}
 		}
 		if !containsFold(blocks, block) {
@@ -739,4 +739,14 @@ func orDefault(v, def string) string {
 		return def
 	}
 	return v
+}
+
+// isCloudlabCampaign lists the CloudLab campaigns gate X accepts. Their cells
+// are checked by harness2.Spec.IsCloudlabCell.
+func isCloudlabCampaign(id string) bool {
+	switch id {
+	case "X-clcoupling-v1", "X-cltrace-v1", "X-clwriters-v1", "X-clnvme-v1":
+		return true
+	}
+	return false
 }

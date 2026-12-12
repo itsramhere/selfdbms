@@ -339,7 +339,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		for w := 0; w < spec.WriterConcurrency; w++ {
 			wg.Add(1)
 			sh := newShard(perShardCap)
-			if spec.IsLocksCell() || spec.IsLowdoseCell() || spec.IsDelaymodeCell() {
+			if spec.IsLocksCell() || spec.IsLowdoseCell() || spec.IsDelaymodeCell() || spec.IsCloudlabCell() {
 				sh.WriteHistogram, sh.WriteLateHistogram = &Histogram{}, &Histogram{}
 			}
 			sh.Phases = writePhases[w]
@@ -437,7 +437,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 	resp := MergeResponses(shards)
 	res.LatencyRead = Stats(service)
 	res.LatencyResponse = Stats(resp)
-	if spec.IsLocksCell() || spec.IsLowdoseCell() || spec.IsDelaymodeCell() {
+	if spec.IsLocksCell() || spec.IsLowdoseCell() || spec.IsDelaymodeCell() || spec.IsCloudlabCell() {
 		var inWindow, late Histogram
 		for _, sh := range shards {
 			inWindow.Merge(sh.WriteHistogram)
@@ -613,7 +613,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		res.Error = "data dir removal: " + rmErr.Error()
 	}
 
-	if (spec.Block == string(BlockX4) || spec.IsLowdoseCell() || spec.IsDelaymodeCell()) && tot.ReadsError+tot.WritesError > 0 && res.Error == "" {
+	if (spec.Block == string(BlockX4) || spec.IsLowdoseCell() || spec.IsDelaymodeCell() || spec.IsCloudlabCell()) && tot.ReadsError+tot.WritesError > 0 && res.Error == "" {
 		res.Status = "FAILED"
 		res.Error = fmt.Sprintf("%d engine operation error(s)", tot.ReadsError+tot.WritesError)
 	}
