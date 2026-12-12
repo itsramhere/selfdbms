@@ -46,19 +46,22 @@ PREDICTORS = {'step': 'q_hat', 'smooth': 'q_hat_smooth'}
 MODEL_TOLERANCE = .15             # primary, per cell, on the mean relative error
 MODEL_SENSITIVITY = (.10, .20)    # prespecified sensitivity tolerances; never a verdict
 Q_BANDS = {'second': (1.90, 2.10), 'inline': (.95, 1.05)}
+TRACE_RING = 1 << 18  # traced B cells: per-worker ring for a 5 s window
 
 
 def treatment(cell):
     """Mirror of harness2.cloudlabCells, written independently of the Go table."""
     parts = cell.split('_')
     out = dict(readers=4, writers=1, reader_delay_us=None, writer_validation_delay_us=None, inline=False,
-               read_path='block', write_key_domain='', phase_stats=True, trace_phases=False)
+               read_path='block', write_key_domain='', phase_stats=True, trace_phases=False,
+               trace_ring=0)
     if parts[0] == 'CA':
         out.update(readers=int(parts[1][1:]), reader_delay_us=int(parts[2][1:]), writer_validation_delay_us=0,
                    inline=parts[3] == 'inline')
     elif parts[0] == 'CB':
         out.update(readers=int(parts[1][1:]), reader_delay_us=int(parts[2][1:]), writer_validation_delay_us=0,
-                   phase_stats=parts[3] == 'stats', trace_phases=parts[3] == 'traced')
+                   phase_stats=parts[3] == 'stats', trace_phases=parts[3] == 'traced',
+                   trace_ring=TRACE_RING if parts[3] == 'traced' else 0)
     elif parts[0] == 'CD':
         out.update(writers=int(parts[1][1:]), reader_delay_us=20, writer_validation_delay_us=0,
                    inline=parts[2] == 'inline', write_key_domain='disjoint')
@@ -94,7 +97,7 @@ class CloudlabDesign(common.EntryDesign):
                    read_distribution='uniform', wal_sync=True, instrument_sync=True,
                    inline_flush_check=t['inline'], write_key_domain=t['write_key_domain'],
                    reader_delay_us=t['reader_delay_us'], writer_validation_delay_us=t['writer_validation_delay_us'],
-                   phase_stats=t['phase_stats'], trace_phases=t['trace_phases'])
+                   phase_stats=t['phase_stats'], trace_phases=t['trace_phases'], trace_ring=t['trace_ring'])
         return out
 
     def check_spec(self, actual, expected, context):
@@ -124,7 +127,7 @@ DESIGNS = {
     'clcoupling': CloudlabDesign('clcoupling', 20261212, [f'CA_r{r:02d}_d{d:04d}' for r in (4, 16) for d in (0, 20, 200, 2000)],
                                  ('second', 'inline'), 10),
     'cltrace': CloudlabDesign('cltrace', 20261213, [f'CB_r{r:02d}_d{d:04d}' for r in (4, 16) for d in (20, 200)],
-                              ('plain', 'stats', 'traced'), 15, window_ms=2000, warmup_ms=1000),
+                              ('plain', 'stats', 'traced'), 15, window_ms=5000, warmup_ms=1000),
     'clwriters': CloudlabDesign('clwriters', 20261214, [f'CD_w{w}' for w in (1, 2, 4, 8)], ('second', 'inline'), 10),
     'clnvme': CloudlabDesign('clnvme', 20261215, ['CE_r04', 'CE_r16'], ('second', 'inline'), 10),
 }
@@ -137,6 +140,8 @@ def phase_outcomes(artifact, path, spec):
                model_error=None, boundary=None, a_trace=None, repeat_share=None, repeat_flag=None,
                per_writer=None)
     ps, cpl = res.get('phase_stats'), res.get('coupling')
+    lsm = res.get('lsm_diagnostics') or {}
+    out.update(measured_flushes=lsm.get('measured_flushes'), final_sstables=lsm.get('final_sstables'))
     if not spec.get('phase_stats') and not spec.get('trace_phases'):
         require(ps is None, f'unplanned phase stats {spec["trial_id"]}')
         return out
@@ -163,7 +168,7 @@ def phase_outcomes(artifact, path, spec):
         tpath = path.with_name(trace['file'])
         require(tpath.exists() and hashlib.sha256(tpath.read_bytes()).hexdigest() == trace['sha256'],
                 f'phase trace missing or hash mismatch {spec["trial_id"]}')
-        out['a_trace'], out['repeat_share'] = qm.trace_admission(tpath, spec['reader_concurrency'])
+        out['a_trace'], out['repeat_share'] = qm.trace_admission(tpath, spec['reader_concurrency'], bool(trace['overwritten']))
         if out['repeat_share'] is not None:
             out['repeat_flag'] = out['repeat_share'] > qm.REPEAT_LIMIT
         out['trace_overwritten'] = trace['overwritten']

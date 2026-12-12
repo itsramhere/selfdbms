@@ -8,7 +8,7 @@ scripts never write one.
 | Script | Purpose |
 |---|---|
 | `setup_node.sh` | Record hardware, verify the scratch disk, run `go test -race ./...`, build and hash the binaries, write `platform.json`, smoke-test block and O_DIRECT reads |
-| `calibrate.sh` | Adhoc trials over arms, writers, k and delay, in a seeded shuffled order; writes `summary.csv` and `summary_cells.csv` |
+| `calibrate.sh` | Adhoc trials over arms, writers, k and delay, in a seeded shuffled order; writes `summary.csv`, `summary_cells.csv` and `feasibility.json` (the preregistered CPU, hold-share and flush rules) |
 | `run_campaign.sh` | `xcampaign` dry run, then (with `--approve`) a detached, resumable campaign |
 | `collect.sh` | Hashed tarball of a results directory, excluding scratch data |
 

@@ -101,6 +101,14 @@ class TraceTest(unittest.TestCase):
         self.assertAlmostEqual(a, 1.0)
         self.assertAlmostEqual(repeat, 1/3)
 
+    def test_wrapped_ring_counts_only_the_common_span(self):
+        # Reader 1's ring wrapped and kept only its reads from 250 on. Without the
+        # clip, window (100,200) would look as if reader 1 skipped it.
+        rows = [write_row(a, a + 10) for a in (100, 200, 300, 400)]
+        rows += [read_row(0, t) for t in (150, 250, 350)] + [read_row(1, t) for t in (250, 350)]
+        self.assertAlmostEqual(qm.trace_admission(self.trace(rows), readers=2)[0], 5/6)
+        self.assertEqual(qm.trace_admission(self.trace(rows), readers=2, wrapped=True), (1.0, 0.0))
+
     def test_analyze_scores_and_flags(self):
         path = self.dir/'env.json'
         path.write_text(json.dumps(envelope()))

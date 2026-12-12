@@ -17,9 +17,17 @@ type CloudlabCell struct {
 	ReadPath           string
 	WriteKeyDomain     string
 	PhaseStats, Traced bool
+	TraceRing          int // per-worker ring; 0 means the default
 }
 
 func intp(v int) *int { return &v }
+
+// cloudlabTraceRing is the per-worker ring of the traced B cells: 52,000
+// operations/s over a 5 s window, about 20 MiB per reader. Container
+// calibration measured at most 20,000 reads/s per reader in these cells. If a
+// ring still wraps, the trace records it and the analysis uses only the span
+// every ring covers.
+const cloudlabTraceRing = 1 << 18
 
 var cloudlabCells = func() map[string]CloudlabCell {
 	out := map[string]CloudlabCell{}
@@ -40,6 +48,11 @@ var cloudlabCells = func() map[string]CloudlabCell {
 				out[fmt.Sprintf("CB_r%02d_d%04d_%s", r, d, t)] = CloudlabCell{Readers: r, Writers: 1,
 					ReaderDelayUs: intp(d), ValidationDelayUs: intp(0), ReadPath: "block",
 					PhaseStats: t == "stats", Traced: t == "traced"}
+				if t == "traced" {
+					c := out[fmt.Sprintf("CB_r%02d_d%04d_%s", r, d, t)]
+					c.TraceRing = cloudlabTraceRing
+					out[fmt.Sprintf("CB_r%02d_d%04d_%s", r, d, t)] = c
+				}
 			}
 		}
 	}
@@ -80,6 +93,6 @@ func (s Spec) IsCloudlabCell() bool {
 	return s.ReaderConcurrency == c.Readers && s.WriterConcurrency == c.Writers && s.ReadIODelayUs == 0 &&
 		samePtr(s.ReaderDelayUs, c.ReaderDelayUs) && samePtr(s.WriterValidationDelayUs, c.ValidationDelayUs) &&
 		s.InlineFlushCheck == c.Inline && s.ReadPath == c.ReadPath && s.WriteKeyDomain == c.WriteKeyDomain &&
-		s.PhaseStats == c.PhaseStats && s.TracePhases == c.Traced && s.TraceRing == 0 &&
+		s.PhaseStats == c.PhaseStats && s.TracePhases == c.Traced && s.TraceRing == c.TraceRing &&
 		s.ReadDelayMode == "" && s.LockPolicy == "" && !s.CompactionOpenOutsideLock && s.CompactionTriggerMs == 0
 }

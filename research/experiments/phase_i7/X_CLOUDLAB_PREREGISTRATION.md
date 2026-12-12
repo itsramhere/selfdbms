@@ -2,7 +2,7 @@
 
 Status: **DRAFT, NOT FROZEN.** Nothing here binds until the author approves it and it is committed
 with the status changed to FROZEN, before any real trial of these campaigns. Section 9 lists the
-decisions taken so far and those still open. Items marked *proposed* were not in the author's work list and were filled in
+decisions; none is still open. The remaining step is the author's freeze. Items marked *proposed* were not in the author's work list and were filled in
 from earlier protocols; the author may change them before the freeze, not after.
 
 ## 1. Purpose
@@ -66,8 +66,11 @@ Predictions (*proposed*, adapted from X-intervention-v1 and X-lowdose-v1):
 
 Entries `CB_r<r>_d<d>`: r in {4, 16} x reader delay d in {20, 200} us (4 entries), k=2.
 Treatments `plain` (no phase recording), `stats` (phase stats only) and `traced` (full per-operation
-trace, `<trial>_phases.csv.gz`). Short runs: 1 s warmup, 2 s window. 15 rounds: 360 trials, about
-2 h 21 min.
+trace, `<trial>_phases.csv.gz`). Short runs: 1 s warmup, 5 s window (half of A's). 15 rounds: 360
+trials, about 2 h 39 min. Traced cells keep 262,144 operations per worker (`trace_ring`), about
+20 MiB per reader: 52,000 operations/s for the whole window, against at most 20,000 reads/s per
+reader measured in container calibration. A ring that still wraps is recorded in the artifact
+(`overwritten`), and the trace measures then use only the span every ring covers (Section 7.5).
 
 Rounds. H-CB1 is a Holm-adjusted TOST over 32 comparisons, the most demanding test in these
 campaigns. In X-paced-v1 (10 s windows, n = 10) the paired log-ratio SD of R and W was 0.00 to 0.09 in
@@ -81,8 +84,11 @@ the chance that all 32 pass is:
 | 0.10 | 0.00 | 0.00 | 0.09 | 0.84 |
 
 So 3 rounds cannot show neutrality at any plausible SD, and 15 (as in X-lowdose-v1) gives 0.95 at
-0.08. B's 2 s windows may be noisier than 10 s ones; if the SD is above about 0.08, H-CB1 is likely to
-be inconclusive, and it is reported as inconclusive, not as neutral.
+0.08. Window length was chosen with this in view: if run-to-run noise scales with the inverse square
+root of the window, a 10 s SD of 0.05 becomes about 0.11 at 2 s, which fails, and about 0.07 at 5 s,
+which passes. The pause dominates each trial, so 5 s instead of 2 s costs 18 minutes. If the SD is
+still above about 0.08, H-CB1 is likely to be inconclusive, and it is reported as inconclusive, not as
+neutral.
 
 Purpose: a measured timeline figure to replace the schematic Fig. 1, a direct look at the bimodal
 read-latency split, and a check that recording does not change what it records.
@@ -218,6 +224,9 @@ Each read is placed in the window closed by the next exclusive acquisition (comm
   trial is excluded, H-CB2 uses every traced trial, and every trace is kept with its hash. Flagged and
   unflagged trials are reported separately (their `a_trace` values), and H-CB2 is recomputed on the
   unflagged trials alone as a sensitivity analysis (its own Holm family of 4; it decides nothing).
+- **Wrapped rings.** If any worker's ring overwrote operations, windows are counted only from the
+  first exclusive acquisition after every worker's earliest recorded operation, so no window lacks
+  reads its ring dropped. Without a wrap the whole span is used.
 - **Why diagnostic only.** Cheap reads (misses that skip I/O) legitimately re-enter within a window when
   no writer is queued yet; the container trace showed 3.8% after windows were bounded by acquisitions.
 
@@ -237,12 +246,13 @@ Failures: treatment outcomes never fail a trial. An engine operation error, an u
 a ledger violation, a validation error, a crash or a timeout fails it. One retry. A unit with a
 failed run is dropped and listed. No outcome-based exclusions.
 
-Host (CloudLab, *proposed*): one bare-metal node for all campaigns, recorded by
+Host (CloudLab): one bare-metal node for all campaigns, recorded by
 `scripts/cloudlab/setup_node.sh`. Scratch data on a local NVMe filesystem. Performance governor
 (`--tune`), state recorded before and after. No other workload. Campaigns run sequentially in the
 order B, A, D, E, C. B runs first, so a recording cost can be found before A's phase stats are relied on.
-At the default pause the five take about 2 h 21 min (B), 2 h 53 min (A), 1 h 27 min (D), 43 min (E)
-and 1 h 27 min (C): about 8 h 51 min in all.
+At the default pause the five take about 2 h 39 min (B), 2 h 53 min (A), 1 h 27 min (D), 43 min (E)
+and 1 h 27 min (C): about 9 h 9 min in all. Node type: d750 if available, else c6525-25g; any
+node is acceptable that has local NVMe scratch and passes the feasibility rules of Section 9.
 
 ## 9. Decisions
 
@@ -257,17 +267,27 @@ Decided by the author on 2026-12-12, before any CloudLab data:
 4. **Rounds:** B 15, D 10, E 10 (A's 10 is from the work list); reasons in Sections 4, 6 and 6a.
    The author delegated this choice.
 
-Still open:
+Decided by the author's delegate on 2026-12-12, before any CloudLab data. Each item that depends on
+the node is a fixed rule, applied mechanically by `scripts/cloudlab/summarize_calibration.py`, which
+writes `feasibility.json`. Nobody judges calibration output after seeing it:
 
-5. **D's readers and delay:** r = 4 and 20 us (proposed), or add r = 16. Decided after calibration
-   shows whether 4 readers and 8 writers fit the node's cores.
-6. **C on this node:** decided after the hold-share check of Section 5.
-7. **Memtable size:** 1 MiB as in every earlier X campaign. At 8 writers this flushes more often.
-   Flushes are counted, and measured k absorbs them. Confirmed or changed after calibration's flush
-   counts.
+5. **B's window:** 5 s, with a 262,144-operation ring for traced cells (Section 4).
+6. **D's readers and delay:** r = 4 and 20 us, fixed. r = 16 is not added: D asks where the writer
+   count breaks coupling, and 16 readers plus 8 writers would put a CPU limit in the same place,
+   besides doubling D. Rule: the node needs at least 16 logical CPUs (`d_cpus.ok`). If it has fewer,
+   it is not used for any campaign; another node is taken.
+7. **C on this node:** `calibrate.sh --paced "183 366 549 732" --arms AMIN`. Rule: C runs if the
+   Lease writer's mean hold share at 732 writes/s minus that at 183 writes/s is at least 0.05
+   (`c_hold_share.run_c`; container calibration gave 0.092). Otherwise C is not run on CloudLab and is
+   reported as not run, with the measured spread. No other node is sought for C, and the rates do not
+   change.
+8. **Memtable size:** 1 MiB in every campaign, whatever calibration shows, so A to E stay comparable
+   with every earlier X campaign. At 8 writers this flushes more often (4 flushes per 10 s window in
+   container calibration, SSTables 4 to 8, no compaction). Each trial reports
+   `measured_flushes` and `final_sstables`, and measured k and the phase means absorb the cost.
 
-Calibration may look only at feasibility numbers (hold share, flush counts, CPU use), never at read
-ratios or q errors.
+Calibration may look only at feasibility numbers (CPUs, hold share, flush counts), never at read ratios
+or q errors.
 
 ## 10. Analysis
 

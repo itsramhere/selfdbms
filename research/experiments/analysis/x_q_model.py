@@ -140,11 +140,18 @@ def _ns(row, name):
     return int(v) if v != '' else None
 
 
-def trace_admission(path, readers):
-    """Measure reads per reader per window and the share of repeated windows."""
-    acquisitions, reads = [], []
+def trace_admission(path, readers, wrapped=False):
+    """Measure reads per reader per window and the share of repeated windows.
+
+    wrapped: some worker's ring overwrote operations (phase_trace.overwritten > 0).
+    """
+    acquisitions, reads, first = [], [], {}
     with gzip.open(path, 'rt', newline='') as f:
         for row in csv.DictReader(f):
+            worker = (row['op'], int(row['worker']))
+            stamps = [t for t in (_ns(row, 'lock_enter'), _ns(row, 'lock_acquired')) if t is not None]
+            if stamps:
+                first[worker] = min(first.get(worker, stamps[0]), *stamps)
             if row['op'] == 'w':
                 for name in ('lock_acquired', 'flush_acquired'):
                     t = _ns(row, name)
@@ -155,6 +162,12 @@ def trace_admission(path, readers):
                 if t is not None:
                     reads.append((int(row['worker']), t))
     acquisitions.sort()
+    if wrapped and first:
+        # A wrapped ring keeps only its worker's latest operations. Count windows
+        # only from the first acquisition after every worker's earliest recorded
+        # operation, so no window is missing reads that a ring dropped.
+        start = max(first.values())
+        acquisitions = [t for t in acquisitions if t >= start]
     if len(acquisitions) < 2 or not reads:
         return None, None
     lo, hi = acquisitions[0], acquisitions[-1]
@@ -193,7 +206,7 @@ def analyze(env_path, use_trace=True):
     if use_trace and trace and trace.get('file'):
         tpath = env_path.with_name(trace['file'])
         if tpath.exists():
-            row['a_trace'], row['repeat_share'] = trace_admission(tpath, r)
+            row['a_trace'], row['repeat_share'] = trace_admission(tpath, r, bool(trace.get('overwritten')))
             if trace.get('overwritten'):
                 status += '+ring_overwrote'
             if row['repeat_share'] is not None and row['repeat_share'] > REPEAT_LIMIT:

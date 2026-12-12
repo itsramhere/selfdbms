@@ -26,7 +26,7 @@ type cloudlabDesign struct {
 var cloudlabDesigns = []cloudlabDesign{
 	{campaign: "X-clcoupling-v1", design: "clcoupling", master: 20261212, rounds: 10,
 		entries: entryNames("CA_r%02d_d%04d", []int{4, 16}, []int{0, 20, 200, 2000}), treatments: []string{"second", "inline"}},
-	{campaign: "X-cltrace-v1", design: "cltrace", master: 20261213, rounds: 15, windowMs: 2000, warmupMs: 1000,
+	{campaign: "X-cltrace-v1", design: "cltrace", master: 20261213, rounds: 15, windowMs: 5000, warmupMs: 1000,
 		entries: entryNames("CB_r%02d_d%04d", []int{4, 16}, []int{20, 200}), treatments: []string{"plain", "stats", "traced"}},
 	{campaign: "X-clwriters-v1", design: "clwriters", master: 20261214, rounds: 10,
 		entries: []string{"CD_w1", "CD_w2", "CD_w4", "CD_w8"}, treatments: []string{"second", "inline"}},
@@ -78,7 +78,7 @@ func cloudlabSpec(d cloudlabDesign, id string) harness2.Spec {
 	s.ReaderConcurrency, s.WriterConcurrency = c.Readers, c.Writers
 	s.ReaderDelayUs, s.WriterValidationDelayUs = c.ReaderDelayUs, c.ValidationDelayUs
 	s.InlineFlushCheck, s.ReadPath, s.WriteKeyDomain = c.Inline, c.ReadPath, c.WriteKeyDomain
-	s.PhaseStats, s.TracePhases = c.PhaseStats, c.Traced
+	s.PhaseStats, s.TracePhases, s.TraceRing = c.PhaseStats, c.Traced, c.TraceRing
 	if d.windowMs > 0 {
 		s.MeasurementDurationMs, s.WarmupDurationMs = d.windowMs, d.warmupMs
 	}

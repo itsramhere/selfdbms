@@ -17,8 +17,9 @@
 # Every grid point runs --repeats times with disjoint write keys and phase
 # stats, in an order shuffled by --seed (deterministic, and not confounded with
 # drift). summary.csv has one row per run and summary_cells.csv the cell means:
-# saturated write rate, read rate, q and measured k, plus flushes in the window,
-# which should be zero for the memtable size chosen.
+# saturated write rate, read rate, q and measured k, plus flushes in the window.
+# feasibility.json applies the preregistered rules: CPUs for D, hold-share
+# spread for C, and the flush count at 8 writers (reported only).
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
