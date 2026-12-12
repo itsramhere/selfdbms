@@ -5,7 +5,7 @@
 #                 [--skip-tests]
 #
 # It records the hardware, checks that the scratch directory is on a local
-# disk, runs the race suite, builds the binaries, writes platform.json in the
+# NVMe disk and that the node has at least 16 logical CPUs, runs the race suite, builds the binaries, writes platform.json in the
 # PlatformManifest schema and smoke-tests block and O_DIRECT reads. It never
 # formats or mounts a disk and never writes an approval file.
 #
@@ -59,6 +59,12 @@ DISK_ROTA="$(disk_field ROTA)"; DISK_ROTA="${DISK_ROTA:-unknown}"
 DISK_TRAN="$(disk_field TRAN)"; DISK_TRAN="${DISK_TRAN:-unknown}"
 log "scratch $DATA_DIR: $FSTYPE on $SOURCE (disk $DISK, model $DISK_MODEL, rotational=$DISK_ROTA, transport=$DISK_TRAN)"
 [ "$DISK_ROTA" != 1 ] || log "WARNING: scratch disk is rotational"
+# Preregistration section 8: local NVMe scratch, and section 9: at least 16 CPUs.
+case "$DISK_TRAN:$(basename "$DISK")" in
+nvme:* | *:nvme*) ;;
+*) die "scratch disk $DISK is not NVMe (transport $DISK_TRAN); the frozen protocol needs local NVMe scratch" ;;
+esac
+[ "$(nproc)" -ge 16 ] || die "$(nproc) logical CPUs; the frozen protocol needs at least 16"
 
 # ---- hardware record ----
 cpu_state() {
