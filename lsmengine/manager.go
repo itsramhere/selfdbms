@@ -61,14 +61,19 @@ var ErrClosed = errors.New("engine is closed")
 var ErrUnsupportedSyncMode = errors.New("unsupported synchronization mode: Approach B is not implemented")
 
 type Config struct {
-	Mode                      SyncMode
-	WalPath                   string
-	DataDir                   string        // Optional directory for SSTables and WAL files
-	MemtableThresholdBytes    int           // Optional flush threshold in bytes (default: 64MB if <= 0)
-	ReadPath                  ReadPathMode  // Shared SSTable point-read path (default: block reads).
-	ReadDelaySpin             bool          // Experiment-only yielding spin at every injected dose.
-	ReadIODelay               time.Duration // Experiment-only delay per block read; ignored by legacy scans.
-	CompactionOpenOutsideLock bool          // Experiment-only; false preserves opening under the start hold.
+	Mode                   SyncMode
+	WalPath                string
+	DataDir                string        // Optional directory for SSTables and WAL files
+	MemtableThresholdBytes int           // Optional flush threshold in bytes (default: 64MB if <= 0)
+	ReadPath               ReadPathMode  // Shared SSTable point-read path (default: block reads).
+	ReadDelaySpin          bool          // Experiment-only yielding spin at every injected dose.
+	ReadIODelay            time.Duration // Experiment-only delay per block read; ignored by legacy scans.
+	// ReaderDelay and WriterValidationDelay are experiment-only and split
+	// ReadIODelay by caller. Each defaults to ReadIODelay when nil; a pointer to
+	// zero removes the delay from that side alone.
+	ReaderDelay               *time.Duration
+	WriterValidationDelay     *time.Duration
+	CompactionOpenOutsideLock bool // Experiment-only; false preserves opening under the start hold.
 	// InlineFlushCheck is experiment-only; false keeps the existing commit path.
 	InlineFlushCheck bool
 	LockPolicy       string // Experiment-only: empty/go (default), phasefair, readerpref.
@@ -86,7 +91,8 @@ type Manager struct {
 	syncMode                    SyncMode
 	readPath                    ReadPathMode
 	readDelaySpin               bool
-	readIODelay                 time.Duration
+	readerDelay                 time.Duration
+	validationDelay             time.Duration
 	disableWALSync              atomic.Bool
 	compactionOpenOutsideLock   bool
 	inlineFlushCheck            bool
@@ -204,7 +210,13 @@ func CreateManagerWithConfig(cfg Config) (*Manager, error) {
 	man := new(Manager)
 	man.syncMode = cfg.Mode
 	man.readPath = cfg.ReadPath
-	man.readIODelay = cfg.ReadIODelay
+	man.readerDelay, man.validationDelay = cfg.ReadIODelay, cfg.ReadIODelay
+	if cfg.ReaderDelay != nil {
+		man.readerDelay = *cfg.ReaderDelay
+	}
+	if cfg.WriterValidationDelay != nil {
+		man.validationDelay = *cfg.WriterValidationDelay
+	}
 	man.readDelaySpin = cfg.ReadDelaySpin
 	man.disableWALSync.Store(cfg.DisableWALSync)
 	man.inlineFlushCheck = cfg.InlineFlushCheck
@@ -250,7 +262,8 @@ func (m *Manager) newSSTableReader(filename string) (*SSTableReader, error) {
 		return nil, err
 	}
 	reader.ReadPath = m.readPath
-	reader.ReadIODelay = m.readIODelay
+	reader.ReadIODelay = m.readerDelay
+	reader.ValidationDelay = &m.validationDelay
 	reader.ReadDelaySpin = m.readDelaySpin
 	return reader, nil
 }
@@ -295,16 +308,20 @@ func (m *Manager) Begin() *Transaction {
 }
 
 func (m *Manager) Get(key string, readTs uint64) (string, error) {
+	return m.get(key, readTs, nil)
+}
+
+func (m *Manager) get(key string, readTs uint64, tr *ReadTrace) (string, error) {
 	switch m.syncMode {
 	case SyncModeApproachB:
-		return m.getApproachB(key, readTs)
+		return m.getApproachB(key, readTs, tr)
 	case SyncModeApproachAMin:
-		return m.getApproachAMin(key, readTs)
+		return m.getApproachAMin(key, readTs, tr)
 	}
 
 	byteKey := []byte(key)
-	m.rLock()
-	defer m.rUnlockObserved(SyncModeApproachA, m.readCSStart())
+	m.rLockTraced(tr)
+	defer m.rUnlockTraced(SyncModeApproachA, m.readCSStart(), tr)
 
 	if m.state != EngineOpen {
 		return "", ErrClosed
@@ -353,7 +370,7 @@ func (m *Manager) Get(key string, readTs uint64) (string, error) {
 		if m.ActiveSSreaders[i] == nil {
 			return "", errors.New("corrupted reader list: nil reader encountered")
 		}
-		val, err := m.ActiveSSreaders[i].Get(byteKey, readTs)
+		val, err := m.ActiveSSreaders[i].get(byteKey, readTs, tr)
 		if err != nil {
 			if errors.Is(err, ErrKeyDeleted) {
 				m.sstablePointReads.Add(1)
@@ -514,14 +531,14 @@ func (m *Manager) pruneRetiredReadersLocked() {
 }
 
 // getApproachAMin executes a point read with a short read critical section.
-func (m *Manager) getApproachAMin(key string, readTs uint64) (string, error) {
+func (m *Manager) getApproachAMin(key string, readTs uint64, tr *ReadTrace) (string, error) {
 	byteKey := []byte(key)
 
 	// ---- one RLock window: memory tiers + read-set capture + leases ----
-	m.rLock()
+	m.rLockTraced(tr)
 	csStart := m.readCSStart()
 	if m.state != EngineOpen {
-		m.rUnlockObserved(SyncModeApproachAMin, csStart)
+		m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 		return "", ErrClosed
 	}
 
@@ -532,16 +549,16 @@ func (m *Manager) getApproachAMin(key string, readTs uint64) (string, error) {
 	sol, err := m.Mem.Get(byteKey, readTs)
 	if err == nil {
 		m.memtablePointReads.Add(1)
-		m.rUnlockObserved(SyncModeApproachAMin, csStart)
+		m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 		return string(sol), nil
 	}
 	if errors.Is(err, ErrKeyDeleted) {
 		m.memtablePointReads.Add(1)
-		m.rUnlockObserved(SyncModeApproachAMin, csStart)
+		m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 		return "Key is Deleted", err
 	}
 	if !errors.Is(err, ErrNotFound) {
-		m.rUnlockObserved(SyncModeApproachAMin, csStart)
+		m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 		return "", err
 	}
 
@@ -549,23 +566,23 @@ func (m *Manager) getApproachAMin(key string, readTs uint64) (string, error) {
 		val, ferr := m.Frozenmem[i].Get(byteKey, readTs)
 		if ferr == nil {
 			m.memtablePointReads.Add(1)
-			m.rUnlockObserved(SyncModeApproachAMin, csStart)
+			m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 			return string(val), nil
 		}
 		if errors.Is(ferr, ErrKeyDeleted) {
 			m.memtablePointReads.Add(1)
-			m.rUnlockObserved(SyncModeApproachAMin, csStart)
+			m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 			return " ", ferr
 		}
 		if !errors.Is(ferr, ErrNotFound) {
-			m.rUnlockObserved(SyncModeApproachAMin, csStart)
+			m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 			return "", ferr
 		}
 	}
 
 	n := len(m.ActiveSSreaders)
 	if n == 0 {
-		m.rUnlockObserved(SyncModeApproachAMin, csStart)
+		m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 		return " ", ErrNotFound
 	}
 
@@ -575,7 +592,7 @@ func (m *Manager) getApproachAMin(key string, readTs uint64) (string, error) {
 	for i := 0; i < n; i++ {
 		buf[i].lease()
 	}
-	m.rUnlockObserved(SyncModeApproachAMin, csStart)
+	m.rUnlockTraced(SyncModeApproachAMin, csStart, tr)
 
 	// From here on: zero manager locks held; every captured table is leased.
 	// There is deliberately no deferred closure: a single release path keeps the
@@ -584,7 +601,7 @@ func (m *Manager) getApproachAMin(key string, readTs uint64) (string, error) {
 		m.duringPointReadHook()
 	}
 
-	val, serr := m.scanLeasedTables(buf[:n], byteKey, readTs)
+	val, serr := m.scanLeasedTables(buf[:n], byteKey, readTs, tr)
 
 	for i := 0; i < n; i++ {
 		if buf[i].releaseLease() {
@@ -599,9 +616,9 @@ func (m *Manager) getApproachAMin(key string, readTs uint64) (string, error) {
 
 // scanLeasedTables probes a leased reader set newest-to-oldest with zero locks held.
 // The caller owns the leases and must release them on return.
-func (m *Manager) scanLeasedTables(buf []*SSTableReader, byteKey []byte, readTs uint64) (string, error) {
+func (m *Manager) scanLeasedTables(buf []*SSTableReader, byteKey []byte, readTs uint64, tr *ReadTrace) (string, error) {
 	for i := len(buf) - 1; i >= 0; i-- {
-		val, serr := buf[i].Get(byteKey, readTs)
+		val, serr := buf[i].get(byteKey, readTs, tr)
 		if serr == nil {
 			m.sstablePointReads.Add(1)
 			return string(val), nil
@@ -1089,6 +1106,11 @@ func (m *Manager) memtableAtThresholdLocked() bool {
 
 func (m *Manager) checkAndTriggerFlush() {
 	m.Mu.Lock()
+	m.flushCheckAndUnlock()
+}
+
+// flushCheckAndUnlock requires Manager.Mu held for writing and releases it.
+func (m *Manager) flushCheckAndUnlock() {
 	if m.commitAcquisitionHook != nil {
 		m.commitAcquisitionHook()
 	}

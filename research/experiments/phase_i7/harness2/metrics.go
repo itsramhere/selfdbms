@@ -46,6 +46,7 @@ type Shard struct {
 	Dropped                 int64
 
 	SlowestRead *SlowRead // diagnostic only, owned by this reader
+	Phases      *phaseRecorder
 }
 
 // Issue records one request interval for event-conditioned latency analysis.

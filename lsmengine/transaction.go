@@ -13,6 +13,8 @@ type Transaction struct {
 	ReadTs         uint64
 	Man            *Manager
 	AllocatedSeqNo uint64
+	// Phases, when set, receives this commit's boundaries (see WritePhases).
+	Phases *WritePhases
 }
 
 type PendingWrite struct {
@@ -58,15 +60,23 @@ func (t *Transaction) Delete(key string) error {
 
 func (t *Transaction) Commit() error {
 	trace := t.Man.commitTraceObserver
-	var phases CommitPhases
-	if trace != nil {
+	phases := &CommitPhases{}
+	timed := trace != nil || t.Phases != nil
+	if t.Phases != nil {
+		*t.Phases = WritePhases{}
+		if t.Man.instrumentClock == nil {
+			return ErrNoPhaseClock
+		}
+		phases = &t.Phases.CommitPhases
+	}
+	if timed {
 		phases.ArrivalNs = t.Man.instrumentClock()
 	}
 	// Writer arrival sampling (Phase I7 instrumentation): measure the interval
 	// from this arrival at Manager.Mu to completed acquisition.
 	lockArrival := t.Man.writerLockArrival(LockSiteCommit)
 	t.Man.Mu.Lock()
-	if trace != nil {
+	if timed {
 		phases.AcquiredNs = t.Man.instrumentClock()
 	}
 	if t.Man.commitAcquisitionHook != nil {
@@ -96,7 +106,7 @@ func (t *Transaction) Commit() error {
 		}
 	}
 
-	if trace != nil {
+	if timed {
 		phases.ValidatedNs = t.Man.instrumentClock()
 		phases.WalWriteDoneNs = phases.ValidatedNs
 		phases.WalSyncDoneNs = phases.ValidatedNs
@@ -112,7 +122,7 @@ func (t *Transaction) Commit() error {
 	for key, pendingWrite := range t.WriteSet {
 		encodedKey := EncodeInternalKey([]byte(key), t.AllocatedSeqNo, pendingWrite.IsDelete)
 		var err error
-		if trace != nil {
+		if timed {
 			phases.WalWriteDoneNs, phases.WalSyncDoneNs, err = t.Man.Log.appendTimed(encodedKey, pendingWrite.Data, t.Man.instrumentClock)
 		} else {
 			err = t.Man.Log.Append(encodedKey, pendingWrite.Data)
@@ -128,7 +138,7 @@ func (t *Transaction) Commit() error {
 		t.Man.Mem.SizeBytes += int64(len(encodedKey) + len(pendingWrite.Data))
 	}
 
-	if trace != nil {
+	if timed {
 		phases.AppliedNs = t.Man.instrumentClock()
 	}
 	t.WriteSet = nil
@@ -137,15 +147,25 @@ func (t *Transaction) Commit() error {
 	// with the background worker
 	needFlushCheck := !t.Man.inlineFlushCheck || t.Man.memtableAtThresholdLocked()
 	t.Man.Mu.Unlock()
-	if trace != nil {
+	if timed {
 		phases.ReleasedNs = t.Man.instrumentClock()
 	}
 	if needFlushCheck {
-		t.Man.checkAndTriggerFlush()
+		if t.Phases == nil {
+			t.Man.checkAndTriggerFlush()
+		} else {
+			t.Phases.FlushLockEnterNs = t.Man.instrumentClock()
+			t.Man.Mu.Lock()
+			t.Phases.FlushLockAcquiredNs = t.Man.instrumentClock()
+			t.Man.flushCheckAndUnlock()
+			t.Phases.FlushLockReleasedNs = t.Man.instrumentClock()
+		}
+	}
+	if timed {
+		phases.FlushCheckDoneNs = t.Man.instrumentClock()
 	}
 	if trace != nil {
-		phases.FlushCheckDoneNs = t.Man.instrumentClock()
-		trace.OnCommitPhases(phases)
+		trace.OnCommitPhases(*phases)
 	}
 
 	return nil

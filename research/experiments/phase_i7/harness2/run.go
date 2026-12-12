@@ -84,6 +84,8 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		Mode:                      lsmMode,
 		ReadPath:                  readPath,
 		ReadIODelay:               time.Duration(spec.ReadIODelayUs) * time.Microsecond,
+		ReaderDelay:               microseconds(spec.ReaderDelayUs),
+		WriterValidationDelay:     microseconds(spec.WriterValidationDelayUs),
 		ReadDelaySpin:             spec.ReadDelayMode == "spin",
 		DisableWALSync:            !spec.WalSync,
 		InlineFlushCheck:          spec.InlineFlushCheck,
@@ -114,6 +116,11 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		if err := man.SetSyncObserver(observer, qpcElapsedNanos); err != nil {
 			_ = man.Close()
 			return nil, fmt.Errorf("attach sync instrumentation: %w", err)
+		}
+	} else if spec.PhaseStats || spec.TracePhases {
+		if err := man.SetSyncObserver(nil, qpcElapsedNanos); err != nil {
+			_ = man.Close()
+			return nil, fmt.Errorf("set phase clock: %w", err)
 		}
 	}
 
@@ -187,6 +194,37 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		wg.Wait()
 	}
 
+	window := time.Duration(spec.MeasurementDurationMs) * time.Millisecond
+	if window <= 0 {
+		window = defaultWindow
+	}
+	// Build the arrivals before the window opens. Hashing one key per arrival
+	// takes tens of milliseconds at campaign rates, and doing it after base was
+	// taken made every worker start that far behind its own schedule.
+	var sched []Arrival
+	if mode == ModeOpenLoop || mode == ModeOpenReadsPacedWrites {
+		sched = BuildSchedule(spec.Seed, spec.OpenLoopRatePerSec, keyspace, spec.TargetReadHitRatio, window)
+		res.Operations.ReadOpsScheduled = int64(len(sched))
+	}
+
+	// Rings are allocated and touched here so the window sees no page faults.
+	traceRing := 0
+	if spec.TracePhases {
+		traceRing = spec.TraceRing
+		if traceRing == 0 {
+			traceRing = defaultTraceRing
+		}
+	}
+	readPhases, writePhases := make([]*phaseRecorder, spec.ReaderConcurrency), make([]*phaseRecorder, maxInt(1, spec.WriterConcurrency))
+	if spec.PhaseStats || spec.TracePhases {
+		for r := range readPhases {
+			readPhases[r] = newPhaseRecorder(r, traceRing, false)
+		}
+		for w := range writePhases {
+			writePhases[w] = newPhaseRecorder(w, traceRing, true)
+		}
+	}
+
 	// ---- measurement window ----
 	// Warmup readers have joined and X2's pre-frozen pool is still gated, so
 	// observer callbacks are idle here. X measures its synchronization dose from
@@ -200,6 +238,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		stall.before.read()
 	}
 	base := Now()
+	phaseBaseNs := qpcElapsedNanos() - ElapsedNs(base)
 	wallStart := time.Now()
 	res.Timestamps.StartISO = wallStart.UTC().Format(time.RFC3339Nano)
 	if stall != nil {
@@ -218,10 +257,6 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		man.SetFlushObserver(rec)
 	}
 
-	window := time.Duration(spec.MeasurementDurationMs) * time.Millisecond
-	if window <= 0 {
-		window = defaultWindow
-	}
 	windowNs := window.Nanoseconds()
 	trackIssues := targetEvents > 0
 	trackResp := mode == ModeOpenLoop || mode == ModeOpenReadsPacedWrites
@@ -261,12 +296,6 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		perShardCap = 131072
 	}
 
-	var sched []Arrival
-	if mode == ModeOpenLoop || mode == ModeOpenReadsPacedWrites {
-		sched = BuildSchedule(spec.Seed, spec.OpenLoopRatePerSec, keyspace, spec.TargetReadHitRatio, window)
-		res.Operations.ReadOpsScheduled = int64(len(sched))
-	}
-
 	var claim int64
 	wMaxNs := int64(defaultWMaxMs) * int64(time.Millisecond)
 	if spec.MaxLatenessMs > 0 {
@@ -280,6 +309,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		if stall != nil {
 			sh.SlowestRead = &stall.reads[r]
 		}
+		sh.Phases = readPhases[r]
 		go func(sh *Shard, worker int) {
 			defer wg.Done()
 			switch mode {
@@ -297,6 +327,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 		for w := 0; w < maxInt(1, spec.WriterConcurrency); w++ {
 			wg.Add(1)
 			sh := newShard(perShardCap)
+			sh.Phases = writePhases[w]
 			go func(sh *Shard) {
 				defer wg.Done()
 				pacedWriter(man, sh, base, stop, windowNs, spec, writeStream)
@@ -309,6 +340,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 			if spec.IsLocksCell() || spec.IsLowdoseCell() || spec.IsDelaymodeCell() {
 				sh.WriteHistogram, sh.WriteLateHistogram = &Histogram{}, &Histogram{}
 			}
+			sh.Phases = writePhases[w]
 			go func(sh *Shard, worker int) {
 				defer wg.Done()
 				unpacedWriter(man, sh, stop, base, windowNs, spec, writeStream, worker)
@@ -372,6 +404,12 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 	if stall != nil {
 		stall.after.read()
 		res.StallDiagnostics = stall.result(wallStart, ElapsedNs(base))
+	}
+	if spec.PhaseStats || spec.TracePhases {
+		res.PhaseStats = phaseStats(shards)
+	}
+	if spec.TracePhases {
+		res.PhaseTrace = newPhaseTrace(shards, traceRing, phaseBaseNs)
 	}
 	compactions.outcome(res, spec)
 	res.Timestamps.MeasuredWindowNs = measured
@@ -586,6 +624,15 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 	return res, nil
 }
 
+// microseconds keeps an absent delay distinct from an explicit zero.
+func microseconds(us *int) *time.Duration {
+	if us == nil {
+		return nil
+	}
+	d := time.Duration(*us) * time.Microsecond
+	return &d
+}
+
 func maxInt(a, b int) int {
 	if a > b {
 		return a
@@ -732,7 +779,7 @@ func closedLoopReader(man *lsmengine.Manager, sh *Shard, base harness.PrecisionT
 		idx := wID + iter*stride
 		key, expect := stream.At(idx)
 		t0 := ElapsedNs(base)
-		v, err := man.Get(key, math.MaxUint64)
+		v, err := sh.get(man, key)
 		done := ElapsedNs(base)
 		d := done - t0
 		if sh.SlowestRead != nil {
@@ -741,6 +788,9 @@ func closedLoopReader(man *lsmengine.Manager, sh *Shard, base harness.PrecisionT
 		inWindow := done <= windowNs
 		if inWindow {
 			sh.RecordService(d)
+			if sh.Phases != nil {
+				sh.Phases.doneRead(t0, done)
+			}
 			sh.RecordIssue(t0, t0, done)
 		} else {
 			sh.RecordServiceLate(d)
@@ -766,7 +816,7 @@ func unpacedWriter(man *lsmengine.Manager, sh *Shard, stop <-chan struct{}, base
 		val := harness.FormatVal(int(idx), 128)
 		sh.WritesAttempted++
 		issued := int64(0)
-		if sh.WriteHistogram != nil {
+		if sh.WriteHistogram != nil || sh.Phases != nil {
 			issued = ElapsedNs(base)
 		}
 		tx := man.Begin()
@@ -776,6 +826,9 @@ func unpacedWriter(man *lsmengine.Manager, sh *Shard, stop <-chan struct{}, base
 			continue
 		}
 		tx.Put(key, val)
+		if sh.Phases != nil {
+			tx.Phases = &sh.Phases.write
+		}
 		if err := tx.Commit(); err != nil {
 			recordUnpacedWriteFailure(sh, spec, err)
 		} else {
@@ -785,6 +838,9 @@ func unpacedWriter(man *lsmengine.Manager, sh *Shard, stop <-chan struct{}, base
 				sh.WritesCompletedInWindow++
 				if sh.WriteHistogram != nil {
 					sh.WriteHistogram.Record(done - issued)
+				}
+				if sh.Phases != nil {
+					sh.Phases.doneWrite(issued, done)
 				}
 			} else {
 				sh.WritesCompletedLate++
@@ -821,7 +877,7 @@ func pacedWriter(man *lsmengine.Manager, sh *Shard, base harness.PrecisionTime, 
 		}
 		val := harness.FormatVal(int(i), 128)
 		issued := int64(0)
-		if sh.Paced != nil {
+		if sh.Paced != nil || sh.Phases != nil {
 			issued = ElapsedNs(base)
 		}
 		sh.WritesAttempted++
@@ -830,6 +886,9 @@ func pacedWriter(man *lsmengine.Manager, sh *Shard, base harness.PrecisionTime, 
 			sh.WritesError++
 		} else {
 			tx.Put(key, val)
+			if sh.Phases != nil {
+				tx.Phases = &sh.Phases.write
+			}
 			if err := tx.Commit(); err != nil {
 				sh.WritesError++
 			} else {
@@ -840,6 +899,9 @@ func pacedWriter(man *lsmengine.Manager, sh *Shard, base harness.PrecisionTime, 
 				}
 				if done <= windowNs {
 					sh.WritesCompletedInWindow++
+					if sh.Phases != nil {
+						sh.Phases.doneWrite(issued, done)
+					}
 				} else {
 					sh.WritesCompletedLate++
 				}
@@ -888,7 +950,7 @@ func openLoopWorker(man *lsmengine.Manager, sh *Shard, sched []Arrival, base har
 		if late := issued - a.IntendedNs; late > sh.MaxLatenessNs {
 			sh.MaxLatenessNs = late
 		}
-		v, err := man.Get(a.Key, math.MaxUint64)
+		v, err := sh.get(man, a.Key)
 		done := ElapsedNs(base)
 		if sh.SlowestRead != nil {
 			sh.SlowestRead.record(issued, done)
@@ -896,6 +958,9 @@ func openLoopWorker(man *lsmengine.Manager, sh *Shard, sched []Arrival, base har
 		inWindow := done <= windowNs
 		if inWindow {
 			sh.RecordService(done - issued)
+			if sh.Phases != nil {
+				sh.Phases.doneRead(issued, done)
+			}
 			if sh.Paced != nil {
 				sh.Paced.readResponse.Record(done - a.IntendedNs)
 			} else {

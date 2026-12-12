@@ -25,8 +25,8 @@ const (
 )
 
 // SSTableReader uses block reads for point lookups by default. ReadPath,
-// ReadIODelay and ReadDelaySpin must be configured before publishing the reader
-// to other goroutines.
+// ReadIODelay, ValidationDelay and ReadDelaySpin must be configured before
+// publishing the reader to other goroutines.
 type SSTableReader struct {
 	File          *os.File
 	directRaw     syscall.RawConn
@@ -36,9 +36,12 @@ type SSTableReader struct {
 	ReadPath      ReadPathMode
 	ReadDelaySpin bool          // Experiment-only; never sleep during injected read delays.
 	ReadIODelay   time.Duration // Experiment-only delay before each point-read data-block ReadAt.
-	minUserKey    []byte
-	maxUserKey    []byte
-	blockReadHook func() // Test hook, configured before concurrent use; excludes open-time metadata I/O.
+	// ValidationDelay replaces ReadIODelay in LatestValue, the lookup a commit
+	// runs under the exclusive lock. Nil uses ReadIODelay.
+	ValidationDelay *time.Duration
+	minUserKey      []byte
+	maxUserKey      []byte
+	blockReadHook   func() // Test hook, configured before concurrent use; excludes open-time metadata I/O.
 
 	// Approach A-min lifetime bookkeeping (Decision D-I7-02).
 	// leaseCount counts readers that may touch this table outside Manager.Mu.
@@ -174,7 +177,7 @@ func NewSSTableReader(filename string) (*SSTableReader, error) {
 		sst.minUserKey = bytes.Clone(minKey)
 		// Load the last block once at open to cache the inclusive user-key range.
 		// This metadata read has no experiment delay and is not a point-read I/O.
-		lastBlock, err := sst.readBlock(len(index)-1, nil, false)
+		lastBlock, err := sst.readBlock(len(index)-1, nil, false, 0)
 		if err != nil {
 			return nil, err
 		}
@@ -194,10 +197,14 @@ func NewSSTableReader(filename string) (*SSTableReader, error) {
 }
 
 func (sst *SSTableReader) Get(userKey []byte, readTs uint64) ([]byte, error) {
+	return sst.get(userKey, readTs, nil)
+}
+
+func (sst *SSTableReader) get(userKey []byte, readTs uint64, tr *ReadTrace) ([]byte, error) {
 	if sst.ReadPath == ReadPathLegacyScan {
 		return sst.getLegacyScan(userKey, readTs)
 	}
-	value, _, deleted, err := sst.lookupBlock(userKey, readTs)
+	value, _, deleted, err := sst.lookupBlock(userKey, readTs, sst.ReadIODelay, tr)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +218,11 @@ func (sst *SSTableReader) LatestValue(userKey []byte) (uint64, error) {
 	if sst.ReadPath == ReadPathLegacyScan {
 		return sst.latestValueLegacyScan(userKey)
 	}
-	_, seq, _, err := sst.lookupBlock(userKey, math.MaxUint64)
+	delay := sst.ReadIODelay
+	if sst.ValidationDelay != nil {
+		delay = *sst.ValidationDelay
+	}
+	_, seq, _, err := sst.lookupBlock(userKey, math.MaxUint64, delay, nil)
 	return seq, err
 }
 
@@ -237,7 +248,8 @@ func readDelayUntil(d time.Duration, spin bool, now func() int64, sleep func(tim
 	}
 }
 
-func (sst *SSTableReader) readBlock(i int, buf []byte, pointRead bool) ([]byte, error) {
+// readBlock injects delay only for point reads; open-time metadata reads bypass it.
+func (sst *SSTableReader) readBlock(i int, buf []byte, pointRead bool, delay time.Duration) ([]byte, error) {
 	start := int64(sst.Index[i].Offset)
 	end := sst.DataEndOffset
 	if i+1 < len(sst.Index) {
@@ -255,7 +267,7 @@ func (sst *SSTableReader) readBlock(i int, buf []byte, pointRead bool) ([]byte, 
 	if pointRead {
 		// Delay immediately before the ReadAt, within the caller's existing
 		// lock, lease, or snapshot lifetime. Open-time metadata reads bypass it.
-		injectReadDelay(sst.ReadIODelay, sst.ReadDelaySpin)
+		injectReadDelay(delay, sst.ReadDelaySpin)
 		if sst.blockReadHook != nil {
 			sst.blockReadHook()
 		}
@@ -289,7 +301,7 @@ func parseBlockRecord(data []byte) (key, value, rest []byte, err error) {
 	return key, data[:int(valLen)], data[int(valLen):], nil
 }
 
-func (sst *SSTableReader) lookupBlock(userKey []byte, readTs uint64) ([]byte, uint64, bool, error) {
+func (sst *SSTableReader) lookupBlock(userKey []byte, readTs uint64, delay time.Duration, tr *ReadTrace) ([]byte, uint64, bool, error) {
 	if len(sst.Index) == 0 || bytes.Compare(userKey, sst.minUserKey) < 0 || bytes.Compare(userKey, sst.maxUserKey) > 0 {
 		return nil, 0, false, ErrNotFound
 	}
@@ -305,7 +317,9 @@ func (sst *SSTableReader) lookupBlock(userKey []byte, readTs uint64) ([]byte, ui
 	var buf []byte
 	for ; i < len(sst.Index); i++ {
 		var err error
-		buf, err = sst.readBlock(i, buf, true)
+		ioStart := tr.ioStart()
+		buf, err = sst.readBlock(i, buf, true, delay)
+		tr.ioEnd(ioStart)
 		if err != nil {
 			return nil, 0, false, err
 		}
