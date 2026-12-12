@@ -77,7 +77,6 @@ go test -v -bench=. -run=^# ./lsmengine
 ├── go.mod                             # Go module declaration (owndbms)
 ├── go.sum                             # Checksums for external dependencies
 ├── paper.tex                          # Manuscript draft on LSM engine MVCC/I/O trade-offs
-├── Results.md                         # Historical raw performance notes
 ├── lsmengine/                         # Storage engine source package
 │   ├── compaction.go                  # Merging and compaction logic
 │   ├── compactionHeap.go              # Min-heap priority queue for multi-way merge
@@ -95,8 +94,6 @@ go test -v -bench=. -run=^# ./lsmengine
 │   └── testresults/                   # Historical benchmark output JSON files
 └── research/                          # Research coordination and evidence workspace
     ├── README.md                      # This file (environment, build, test, directory index)
-    ├── checkpoints/                   # Review packets (CP0.md - CP6.md)
-    ├── debug/                         # Issue repro scripts, logs, and test matrix
     ├── design/                        # Architecture, invariants, alternative designs
     ├── experiments/                   # Workload specifications, run results, raw data
     ├── figures/                       # Plotting scripts and generated figures
@@ -111,7 +108,7 @@ go test -v -bench=. -run=^# ./lsmengine
 - **Decision Records**: [`research/logs/DECISIONS.md`](logs/DECISIONS.md) (`D-###`)
 - **Issues & Anomalies**: [`research/logs/ISSUES.md`](logs/ISSUES.md) (`E-###`)
 - **Activity Log**: [`research/logs/WORKLOG.md`](logs/WORKLOG.md)
-- **Checkpoints**: [`research/checkpoints/`](checkpoints/)
+- **Earlier phases**: checkpoint packets, debug archives and review reports (CP0 to R2) are on branch `research/x-phase3` at `5c1de6b`.
 - **Architecture & Lock Hierarchy**: [`research/design/architecture.md`](design/architecture.md)
 - **Invariants**: [`research/design/invariants.md`](design/invariants.md)
 - **Claim-Evidence Map**: [`research/paper/CLAIM_EVIDENCE_MAP.md`](paper/CLAIM_EVIDENCE_MAP.md)
