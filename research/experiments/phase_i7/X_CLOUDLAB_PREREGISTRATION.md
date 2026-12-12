@@ -300,5 +300,21 @@ table and refuses any plan or artifact that disagrees. C uses the frozen X-memta
 
 ## 11. Deviations log
 
-None yet. Before the freeze, only adhoc calibration trials in the development container and 200 ms
+Before the freeze, only adhoc calibration trials in the development container and 200 ms
 unit-fixture runs of each cell were executed. Neither is campaign data.
+
+**D1 (2026-12-12, before any campaign data): two analysis loading bugs found by a rehearsal.** The
+complete X-cltrace-v1 plan was run in the development container (4 vCPUs, `settle_ms` 0, approved by
+the author as a rehearsal only; not campaign data, not kept in the repository) to exercise the
+driver, artifacts and frozen analysis end to end. The analysis refused to load it for two reasons,
+both in loading, neither in any criterion:
+
+1. The driver writes each attempt's `data_dir` into the artifact spec, while the plan holds `''`; the
+   strict spec check treated it as an unplanned treatment. It is now skipped, as
+   `x_settled_analyze.check_spec` already does. Without this fix no real campaign would have loaded.
+2. Go omits a zero `settle_ms` from the plan; the analysis now reads its absence as 0. Real campaigns
+   use 20000 and are unaffected.
+
+No hypothesis, criterion, threshold, cell or round changed. The rehearsal's outcome values were not
+used for any decision: the trace measures were checked only against their definitions (they agreed),
+and the rehearsal is not reported as evidence.

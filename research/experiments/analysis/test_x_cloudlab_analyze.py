@@ -208,6 +208,24 @@ class CloudlabTests(unittest.TestCase):
         none = a.model_cell({1: {('second', 'A'): 't2'}}, records, 'second', 'A')
         self.assertIsNone(none['supported'])
 
+    def test_zero_settle_is_omitted_by_go_and_accepted(self):
+        design = a.DESIGNS['clnvme']
+        root = self.tmp/'clnvme'
+        root.mkdir()
+        Campaign(root, design, coupled_q)
+        plan = lf.json.loads((root/'plan.json').read_text())
+        plan.pop('settle_ms')
+        design.validate_plan(plan)
+        self.assertEqual(plan['settle_ms'], 0)
+
+    def test_driver_data_dir_is_not_a_treatment(self):
+        # The plan carries data_dir ''; xcampaign writes each attempt's directory into the artifact.
+        d = a.DESIGNS['clnvme']
+        expected = dict(d.nominal('CE_r04_second'), data_dir='')
+        d.check_spec(dict(expected, data_dir='/scratch/CE_r04_second_t01_A_a1'), expected, 'ctx')
+        with self.assertRaises(ValueError):
+            d.check_spec(dict(expected, reader_concurrency=5), expected, 'ctx')
+
     def test_trace_hash_is_checked(self):
         root = self.tmp/'cltrace'
         root.mkdir()

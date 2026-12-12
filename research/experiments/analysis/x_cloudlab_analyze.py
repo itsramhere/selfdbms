@@ -81,6 +81,10 @@ DEFAULTS = dict(inline_flush_check=False, phase_stats=False, trace_phases=False,
                 paced_write_rate_per_sec=0, open_loop_rate_per_sec=0, read_io_delay_us=0)
 
 
+# Set by the driver per attempt, not by the plan (as in x_settled_analyze.check_spec).
+RUNTIME_FIELDS = ('data_dir',)
+
+
 class CloudlabDesign(common.EntryDesign):
     def __init__(self, name, seed, entries, treatments, rounds, window_ms=10000, warmup_ms=2000):
         super().__init__(name, seed, entries, treatments, rounds)
@@ -103,12 +107,15 @@ class CloudlabDesign(common.EntryDesign):
     def check_spec(self, actual, expected, context):
         require(isinstance(actual, dict), f'invalid spec {context}')
         for key, value in expected.items():
+            if key in RUNTIME_FIELDS:
+                continue
             got = actual.get(key, DEFAULTS.get(key))
             require(got == value and type(got) is type(value), f'{context}: {key} is {got!r}, plan says {value!r}')
 
     def validate_plan(self, plan):
         # The pause is configurable (execution rule 3) and recorded in the plan.
-        settle = plan.get('settle_ms')
+        # Go omits a zero settle_ms (omitempty), so absence means a pause of 0.
+        settle = plan.setdefault('settle_ms', 0)
         require(type(settle) is int and settle >= 0, 'invalid settle_ms')
         return super().validate_plan(dict(plan, settle_ms=20000))
 
