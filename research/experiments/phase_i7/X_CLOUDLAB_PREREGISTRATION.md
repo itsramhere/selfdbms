@@ -318,3 +318,17 @@ both in loading, neither in any criterion:
 No hypothesis, criterion, threshold, cell or round changed. The rehearsal's outcome values were not
 used for any decision: the trace measures were checked only against their definitions (they agreed),
 and the rehearsal is not reported as evidence.
+
+**D2 (2026-12-13, before any campaign data): node type c6620 instead of d750.** Section 8 names the
+d750 when one is free, and one was. The author chose a Utah c6620 instead, on hardware grounds stated
+before reservation: it is a single-socket machine, so the lock-contention measurements carry no
+cross-socket coherence traffic, which would widen the paired spread that the power analysis in
+Section 4 depends on; the d750 is two-socket and its published page does not state its disk type; 25
+c6620 nodes were free against 3 d750, so a faulty node can be replaced. The choice is still bound by
+the existing rules: `setup_node.sh` must find local NVMe scratch and at least 16 logical CPUs, and
+`feasibility.json` decides D and C as in Section 9. If the c6620 fails a rule, any node that passes
+them is taken under the existing Section 8 clause, and the node used is recorded here before
+analysis. Section 8's named fallback, c6525-25g, has SATA disks and would be refused by the NVMe rule;
+that clause is not used. Separately, `/_node/` (setup and calibration output) was added to
+`.gitignore`: without it, the default output directory makes the checkout dirty and xcampaign
+preflight refuses to run. No hypothesis, criterion, threshold, cell, round or analysis changed.

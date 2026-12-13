@@ -29,3 +29,6 @@ _work/
 # X-readcost-v1 evidence: smoke run, read-path probes, Codex briefs, and campaign output.
 # Kept locally until the final results are deliberately added (git add -f).
 research/experiments/phase_i7/X_READCOST/
+# CloudLab node scripts: setup and calibration output (kept out of the tree so
+# xcampaign preflight sees a clean checkout)
+/_node/
