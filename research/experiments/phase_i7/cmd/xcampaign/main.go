@@ -62,7 +62,7 @@ func main() {
 	flag.StringVar(&o.runner, "runner", "", "path to i7trial executable (required)")
 	flag.StringVar(&o.out, "out", "", "empty results root or existing X campaign (required)")
 	flag.StringVar(&o.data, "data", "", "scratch data root (default <out>/data)")
-	flag.StringVar(&o.design, "design", "readcost", "campaign design: readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode|clcoupling|cltrace|clwriters|clnvme")
+	flag.StringVar(&o.design, "design", "readcost", "campaign design: readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode|clcoupling|cltrace|clwriters|clnvme|clident|clmemhold")
 	flag.Uint64Var(&o.master, "master-seed", 20261030, "paired design master seed")
 	flag.BoolVar(&o.dry, "dry-run", false, "print and persist plan and preflight; launch no trials")
 	flag.IntVar(&o.limit, "limit", 0, "execute at most N unfinished trials (0 = all)")
@@ -112,6 +112,9 @@ func main() {
 	}
 	if !masterSet && o.design == "realism" {
 		o.master = 20261111
+	}
+	if !masterSet && o.design == "clmemhold" {
+		o.master = 20261216
 	}
 	if d, ok := cloudlabDesignFor(o.design); ok && !masterSet {
 		o.master = d.master
@@ -241,7 +244,7 @@ func preflight(ctx context.Context, o options, runnerHash, planHash, selectedCam
 	if selectedCampaign == "X-locks-v1" || selectedCampaign == "X-realism-v1" || selectedCampaign == "X-lowdose-v1" || selectedCampaign == "X-delaymode-v1" || isCloudlabCampaign(selectedCampaign) {
 		requiredBlocks = []string{"X1"}
 	}
-	if selectedCampaign == "X-paced-v1" || selectedCampaign == "X-settled-v1" || selectedCampaign == "X-followup-v1" || selectedCampaign == "X-memtable-v1" {
+	if selectedCampaign == "X-paced-v1" || selectedCampaign == "X-settled-v1" || selectedCampaign == "X-followup-v1" || selectedCampaign == "X-memtable-v1" || selectedCampaign == "X-clmemhold-v1" {
 		requiredBlocks = append(requiredBlocks, "X4")
 	}
 	for _, required := range requiredBlocks {
@@ -337,6 +340,8 @@ func run(ctx context.Context, o options, w io.Writer) error {
 		plan = makeDelaymodePlan(o.master)
 	case "memtable":
 		plan = makeMemtablePlan(o.master)
+	case "clmemhold":
+		plan = makeMemholdPlan(o.master)
 	case "followup":
 		plan = makeFollowupPlan(o.master)
 	case "realism":
@@ -354,7 +359,7 @@ func run(ctx context.Context, o options, w io.Writer) error {
 	default:
 		d, ok := cloudlabDesignFor(o.design)
 		if !ok {
-			return fmt.Errorf("unknown design %q; expected readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode|clcoupling|cltrace|clwriters|clnvme", o.design)
+			return fmt.Errorf("unknown design %q; expected readcost|intervention|compaction|tablecount|paced|settled|followup|memtable|locks|inputopen|realism|lowdose|delaymode|clcoupling|cltrace|clwriters|clnvme|clident|clmemhold", o.design)
 		}
 		settle := int64(o.settleMs)
 		if settle < 0 {
@@ -403,6 +408,8 @@ func run(ctx context.Context, o options, w io.Writer) error {
 				total += time.Duration(plan.SettleMs+int64(t.WarmupDurationMs+t.MeasurementDurationMs+t.CooldownDurationMs+300)) * time.Millisecond
 			}
 			fmt.Fprintf(w, "Total: %d cells; %d trials; pause %d ms before every attempt; ETA at window+warmup+cooldown+0.3s plus pause: %s\n", len(plan.Cells), len(plan.Trials), plan.SettleMs, total)
+		} else if plan.CampaignID == "X-clmemhold-v1" {
+			fmt.Fprintf(w, "Total: %d cells; %d trials; pause %d ms before every attempt; ETA at window+warmup+cooldown+2s plus pause: %s\n", len(plan.Cells), len(plan.Trials), plan.SettleMs, memholdETA(plan))
 		} else if plan.CampaignID == "X-lowdose-v1" || plan.CampaignID == "X-delaymode-v1" {
 			eta := time.Duration(len(plan.Trials)) * (time.Duration(plan.SettleMs)*time.Millisecond + 12500*time.Millisecond)
 			fmt.Fprintf(w, "Total: %d cells; %d trials; pause %d ms before every attempt; ETA at 12.5s/trial plus pause: %s\n", len(plan.Cells), len(plan.Trials), plan.SettleMs, eta)

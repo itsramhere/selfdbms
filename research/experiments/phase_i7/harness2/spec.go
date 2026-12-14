@@ -107,8 +107,12 @@ type Spec struct {
 	InlineFlushCheck          bool   `json:"inline_flush_check,omitempty"`
 	PersistReadHistogram      bool   `json:"persist_read_histogram,omitempty"`
 	LockPolicy                string `json:"lock_policy,omitempty"`
-	WriteKeyDomain            string `json:"write_key_domain,omitempty"`
-	ReadDelayMode             string `json:"read_delay_mode,omitempty"`
+	// CommitHoldDelayUs is a wait inside the writer's commit hold (engine
+	// Config.CommitHoldDelay), applied after the fixture. Allowed only in
+	// X-clmemhold-v1 cells.
+	CommitHoldDelayUs int    `json:"commit_hold_delay_us,omitempty"`
+	WriteKeyDomain    string `json:"write_key_domain,omitempty"`
+	ReadDelayMode     string `json:"read_delay_mode,omitempty"`
 	// ReaderDelayUs and WriterValidationDelayUs split read_io_delay_us by caller.
 	// Absent means read_io_delay_us, so earlier specs keep one shared delay; zero
 	// is an explicit treatment.
@@ -176,6 +180,9 @@ func (s Spec) ResolveMode() (Mode, error) {
 		if s.LockPolicy != "go" && s.LockPolicy != "phasefair" && s.LockPolicy != "readerpref" {
 			return 0, errf("unknown lock_policy %q", s.LockPolicy)
 		}
+	}
+	if s.CommitHoldDelayUs != 0 && !s.IsMemholdCell() {
+		return 0, errf("commit_hold_delay_us is allowed only in X-clmemhold-v1 cells, got %d in %q", s.CommitHoldDelayUs, s.Cell)
 	}
 	if s.PersistReadHistogram && !s.IsX() {
 		return 0, errf("persist_read_histogram is allowed only with X blocks")

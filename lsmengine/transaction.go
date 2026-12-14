@@ -3,6 +3,7 @@ package lsmengine
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // ErrWriteConflict identifies an optimistic write-write conflict abort.
@@ -137,6 +138,9 @@ func (t *Transaction) Commit() error {
 		// Track payload size for the flush threshold
 		t.Man.Mem.SizeBytes += int64(len(encodedKey) + len(pendingWrite.Data))
 	}
+
+	// Experiment-only stand-in for a sync of known length, inside the hold.
+	injectReadDelay(time.Duration(t.Man.commitHoldDelay.Load()), false)
 
 	if timed {
 		phases.AppliedNs = t.Man.instrumentClock()

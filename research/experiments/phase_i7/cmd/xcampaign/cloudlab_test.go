@@ -12,7 +12,7 @@ import (
 )
 
 func TestCloudlabPlans(t *testing.T) {
-	want := map[string]int{"X-clcoupling-v1": 320, "X-cltrace-v1": 360, "X-clwriters-v1": 160, "X-clnvme-v1": 80}
+	want := map[string]int{"X-clcoupling-v1": 320, "X-cltrace-v1": 360, "X-clwriters-v1": 160, "X-clnvme-v1": 80, "X-clident-v1": 360}
 	for _, d := range cloudlabDesigns {
 		t.Run(d.design, func(t *testing.T) {
 			p := makeCloudlabPlan(d, d.master, settledPauseMs)

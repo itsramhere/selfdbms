@@ -636,11 +636,11 @@ func checkApproval(approvalPath, gate, block string) (*Approval, error) {
 		return nil, errors.New("approval file does not set approved=true")
 	}
 	if gate == "X" {
-		if a.CampaignID != "X-readcost-v1" && a.CampaignID != "X-intervention-v1" && a.CampaignID != "X-compaction-v1" && a.CampaignID != "X-tablecount-v1" && a.CampaignID != "X-paced-v1" && a.CampaignID != "X-memtable-v1" && a.CampaignID != "X-settled-v1" && a.CampaignID != "X-followup-v1" && a.CampaignID != "X-locks-v1" && a.CampaignID != "X-inputopen-v1" && a.CampaignID != "X-realism-v1" && a.CampaignID != "X-lowdose-v1" && a.CampaignID != "X-delaymode-v1" && !isCloudlabCampaign(a.CampaignID) {
+		if a.CampaignID != "X-readcost-v1" && a.CampaignID != "X-intervention-v1" && a.CampaignID != "X-compaction-v1" && a.CampaignID != "X-tablecount-v1" && a.CampaignID != "X-paced-v1" && a.CampaignID != "X-memtable-v1" && a.CampaignID != "X-settled-v1" && a.CampaignID != "X-followup-v1" && a.CampaignID != "X-locks-v1" && a.CampaignID != "X-inputopen-v1" && a.CampaignID != "X-realism-v1" && a.CampaignID != "X-lowdose-v1" && a.CampaignID != "X-delaymode-v1" && a.CampaignID != "X-clmemhold-v1" && !isCloudlabCampaign(a.CampaignID) {
 			return nil, errors.New("X approval campaign_id mismatch")
 		}
 		blocks := []string{"X1", "X2", "X3", "ANCHOR"}
-		if a.CampaignID == "X-paced-v1" || a.CampaignID == "X-memtable-v1" {
+		if a.CampaignID == "X-paced-v1" || a.CampaignID == "X-memtable-v1" || a.CampaignID == "X-clmemhold-v1" {
 			blocks = []string{"X4"}
 		}
 		if a.CampaignID == "X-settled-v1" {
@@ -745,7 +745,7 @@ func orDefault(v, def string) string {
 // are checked by harness2.Spec.IsCloudlabCell.
 func isCloudlabCampaign(id string) bool {
 	switch id {
-	case "X-clcoupling-v1", "X-cltrace-v1", "X-clwriters-v1", "X-clnvme-v1":
+	case "X-clcoupling-v1", "X-cltrace-v1", "X-clwriters-v1", "X-clnvme-v1", "X-clident-v1":
 		return true
 	}
 	return false

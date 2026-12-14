@@ -136,6 +136,7 @@ func Run(spec Spec, env Environment, gitRev string) (*TrialResult, error) {
 	}
 	res.FixtureManifest.InitializationDurationMs = time.Since(fixStart).Milliseconds()
 	man.SetWALSync(spec.WalSync)
+	man.SetCommitHoldDelay(time.Duration(spec.CommitHoldDelayUs) * time.Microsecond)
 	man.SetMemtableThresholdBytes(memtable)
 	initialSSTables := man.ActiveSSTableCount()
 	initialFlushes := man.FlushesCompleted()

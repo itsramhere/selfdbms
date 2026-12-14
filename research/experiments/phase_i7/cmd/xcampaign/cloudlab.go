@@ -12,6 +12,7 @@ import (
 // entry's runs (treatments x arms A, AMIN) are shuffled with
 // rand.NewSource(master*1000 + k*100 + entryIndex). All runs of an entry-round
 // share pairedSeed(master, entry, k). Campaign C is X-memtable-v1, unchanged.
+// X-clident-v1 (H) follows the same design; X-clmemhold-v1 (F) is in memhold.go.
 
 type cloudlabDesign struct {
 	campaign, design string
@@ -32,6 +33,9 @@ var cloudlabDesigns = []cloudlabDesign{
 		entries: []string{"CD_w1", "CD_w2", "CD_w4", "CD_w8"}, treatments: []string{"second", "inline"}},
 	{campaign: "X-clnvme-v1", design: "clnvme", master: 20261215, rounds: 10,
 		entries: []string{"CE_r04", "CE_r16"}, treatments: []string{"second", "inline"}},
+	// Second CloudLab session: H, traced reader identity under two lock policies.
+	{campaign: "X-clident-v1", design: "clident", master: 20261217, rounds: 15, windowMs: 5000, warmupMs: 1000,
+		entries: entryNames("CI_r%02d_d%04d", []int{4, 16}, []int{0, 20, 200}), treatments: []string{"go", "phasefair"}},
 }
 
 func entryNames(format string, readers, delays []int) []string {
@@ -79,6 +83,7 @@ func cloudlabSpec(d cloudlabDesign, id string) harness2.Spec {
 	s.ReaderDelayUs, s.WriterValidationDelayUs = c.ReaderDelayUs, c.ValidationDelayUs
 	s.InlineFlushCheck, s.ReadPath, s.WriteKeyDomain = c.Inline, c.ReadPath, c.WriteKeyDomain
 	s.PhaseStats, s.TracePhases, s.TraceRing = c.PhaseStats, c.Traced, c.TraceRing
+	s.LockPolicy = c.LockPolicy
 	if d.windowMs > 0 {
 		s.MeasurementDurationMs, s.WarmupDurationMs = d.windowMs, d.warmupMs
 	}

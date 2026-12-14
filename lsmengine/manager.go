@@ -76,8 +76,14 @@ type Config struct {
 	CompactionOpenOutsideLock bool // Experiment-only; false preserves opening under the start hold.
 	// InlineFlushCheck is experiment-only; false keeps the existing commit path.
 	InlineFlushCheck bool
-	LockPolicy       string // Experiment-only: empty/go (default), phasefair, readerpref.
-	DisableWALSync   bool   // Skip WAL fsync when true (default: sync each record).
+	// CommitHoldDelay is experiment-only: a wait inside the commit's exclusive
+	// hold, after the WAL append and before the memtable apply. Zero (the
+	// default) keeps the existing commit path. With DisableWALSync it stands in
+	// for a sync of known length, so the writer's hold can be varied without
+	// changing the write rate or touching the disk.
+	CommitHoldDelay time.Duration
+	LockPolicy      string // Experiment-only: empty/go (default), phasefair, readerpref.
+	DisableWALSync  bool   // Skip WAL fsync when true (default: sync each record).
 }
 
 func DefaultConfig() Config {
@@ -96,7 +102,8 @@ type Manager struct {
 	disableWALSync              atomic.Bool
 	compactionOpenOutsideLock   bool
 	inlineFlushCheck            bool
-	commitAcquisitionHook       func() // Test hook for the two commit-path acquisitions; nil otherwise.
+	commitHoldDelay             atomic.Int64 // ns; see Config.CommitHoldDelay
+	commitAcquisitionHook       func()       // Test hook for the two commit-path acquisitions; nil otherwise.
 	CurrentSeqNo                atomic.Uint64
 	Mu                          RWLocker
 	compactionMu                sync.Mutex
@@ -220,6 +227,7 @@ func CreateManagerWithConfig(cfg Config) (*Manager, error) {
 	man.readDelaySpin = cfg.ReadDelaySpin
 	man.disableWALSync.Store(cfg.DisableWALSync)
 	man.inlineFlushCheck = cfg.InlineFlushCheck
+	man.commitHoldDelay.Store(int64(cfg.CommitHoldDelay))
 	man.compactionOpenOutsideLock = cfg.CompactionOpenOutsideLock
 	man.dataDir = cfg.DataDir
 	man.memtableThresholdBytes = cfg.MemtableThresholdBytes
@@ -280,6 +288,15 @@ func (m *Manager) newWal(filename string) (*Wal, error) {
 // SetWALSync changes the policy for the current WAL and all subsequent rotations.
 // Call between writer phases; the manager lock serializes WAL replacement while
 // atomic flags keep Append's policy read race-free even during a toggle.
+// SetCommitHoldDelay changes the experiment-only commit hold delay (see
+// Config.CommitHoldDelay), so a harness can build its fixture without it.
+func (m *Manager) SetCommitHoldDelay(d time.Duration) {
+	if d < 0 {
+		d = 0
+	}
+	m.commitHoldDelay.Store(int64(d))
+}
+
 func (m *Manager) SetWALSync(enabled bool) {
 	m.Mu.Lock()
 	defer m.Mu.Unlock()
