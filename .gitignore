@@ -32,3 +32,6 @@ research/experiments/phase_i7/X_READCOST/
 # CloudLab node scripts: setup and calibration output (kept out of the tree so
 # xcampaign preflight sees a clean checkout)
 /_node/
+
+# Python bytecode
+__pycache__/
