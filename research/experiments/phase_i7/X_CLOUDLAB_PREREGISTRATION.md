@@ -332,3 +332,26 @@ analysis. Section 8's named fallback, c6525-25g, has SATA disks and would be ref
 that clause is not used. Separately, `/_node/` (setup and calibration output) was added to
 `.gitignore`: without it, the default output directory makes the checkout dirty and xcampaign
 preflight refuses to run. No hypothesis, criterion, threshold, cell, round or analysis changed.
+
+**D3 (2026-12-14, after the campaigns ran, before any campaign outcome was analysed): other activity
+on the node, and B's traces held outside the repository.** Written after reading only `NODE_LOG.md`,
+the chain log, the approvals, `platform.json`, `progress.json` and the hash lists; no trial outcome had
+been opened.
+
+1. Section 8 requires no other workload. The laptop session copied campaign B's finished output off the
+   node from 17:37:39 to 18:55:56 UTC on 2026-12-13 (`nice -n 19`, `ionice -c3`, reading only the system
+   disk; campaign scratch was on the other NVMe disk). This overlapped A's last 32 minutes and D's first
+   45 minutes. A second copy of A's output (6 MB) took a few seconds at about 19:00, during D. The
+   primary analysis of A and D is unchanged and uses every trial. Fixed now, before any A or D outcome
+   is seen: a sensitivity analysis repeats each A and D hypothesis after dropping every paired unit
+   (cell and round, both arms) with any attempt whose start-to-end interval overlaps 17:37:39 to
+   18:55:56 or 18:59:00 to 19:01:00 UTC. It is run with the frozen analysis code on a copy of the
+   campaign directory whose ledger omits those units (`--allow-partial`). Both results are reported. If
+   a verdict differs between them, the difference is reported next to the primary verdict and the
+   affected claim is stated as sensitive to the overlap; the primary verdict is not replaced.
+2. B's 120 phase traces (about 1.5 GB) are kept on the author's laptop, not in the repository; every
+   other B file is in the repository, and the trace hashes are listed in `SHA256SUMS/`. The frozen
+   analysis needs the traces for every B hypothesis, so B is analysed only once the traces are supplied
+   and match those hashes. No B analysis is run without them.
+
+No hypothesis, criterion, threshold, cell, round or analysis code changed.
