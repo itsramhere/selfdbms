@@ -19,9 +19,9 @@ All of HANDOFF.md step 0, plus:
 ## 1. Reservation (the author)
 
 The reservation for 2026-12-16 12:00 to 2026-12-17 04:00 (16 h) is enough: about 30 min setup, 4 h 30
-min of campaigns, 30 min collection. Node type c6620 (Utah) if that is what was reserved; otherwise
-any type with local NVMe and at least 16 CPUs, and tell the cloud session the type so the deviation is
-logged before analysis.
+min of campaigns, 30 min collection. The author confirmed the reservation is a c6620 (Utah), the type
+the preregistration names, so no deviation arises from the node type. If the node that boots is
+anything else, stop and tell the author before setup.
 
 ## 2. Laptop
 
