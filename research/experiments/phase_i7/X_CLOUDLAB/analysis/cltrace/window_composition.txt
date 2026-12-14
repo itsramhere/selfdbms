@@ -1,0 +1,12 @@
+CB_r04_d0020_traced_t01_A windows 57827 flush acquisitions 28914 commits 28914
+  after commit (closed by flush check): n_windows=28914 reads/window mean=4.000 distinct readers/window mean=3.170 (share of windows with 0 readers=0.000, with all 4=0.398); reads per (reader,window) >1 share=0.203, max=4
+  after flush check (closed by commit): n_windows=28913 reads/window mean=4.009 distinct readers/window mean=3.275 (share of windows with 0 readers=0.000, with all 4=0.442); reads per (reader,window) >1 share=0.188, max=5
+CB_r04_d0200_traced_t01_A windows 16735 flush acquisitions 8368 commits 8368
+  after commit (closed by flush check): n_windows=8368 reads/window mean=4.001 distinct readers/window mean=3.274 (share of windows with 0 readers=0.000, with all 4=0.452); reads per (reader,window) >1 share=0.177, max=4
+  after flush check (closed by commit): n_windows=8367 reads/window mean=4.015 distinct readers/window mean=3.343 (share of windows with 0 readers=0.000, with all 4=0.486); reads per (reader,window) >1 share=0.170, max=4
+CB_r16_d0020_traced_t01_A windows 43749 flush acquisitions 21875 commits 21875
+  after commit (closed by flush check): n_windows=21875 reads/window mean=16.002 distinct readers/window mean=11.489 (share of windows with 0 readers=0.000, with all 16=0.036); reads per (reader,window) >1 share=0.270, max=12
+  after flush check (closed by commit): n_windows=21874 reads/window mean=16.196 distinct readers/window mean=11.544 (share of windows with 0 readers=0.000, with all 16=0.042); reads per (reader,window) >1 share=0.273, max=12
+CB_r04_d0200_traced_t01_AMIN windows 140029 flush acquisitions 70015 commits 70015
+  after commit (closed by flush check): n_windows=70015 reads/window mean=0.728 distinct readers/window mean=0.701 (share of windows with 0 readers=0.467, with all 4=0.001); reads per (reader,window) >1 share=0.038, max=4
+  after flush check (closed by commit): n_windows=70014 reads/window mean=0.270 distinct readers/window mean=0.265 (share of windows with 0 readers=0.769, with all 4=0.000); reads per (reader,window) >1 share=0.016, max=4

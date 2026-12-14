@@ -1,0 +1,4 @@
+CB_r04_d0020_traced_t01_A: mine a_trace=0.805596866516 repeat_share=0.195356288485 (N=231582, P=186341, windows=57827) | json a_trace=0.805596866516 repeat_share=0.195356288485 | match=True
+CB_r16_d0200_traced_t07_A: mine a_trace=0.735335467214 repeat_share=0.271709431649 (N=228380, P=166327, windows=14137) | json a_trace=0.735335467214 repeat_share=0.271709431649 | match=True
+CB_r04_d0200_traced_t15_AMIN: mine a_trace=0.129608654751 repeat_share=0.033517593580 (N=71276, P=68887, windows=132875) | json a_trace=0.129608654751 repeat_share=0.033517593580 | match=True
+CB_r16_d0020_traced_t03_AMIN: mine a_trace=0.467491780376 repeat_share=0.272790033385 (N=979189, P=712076, windows=95199) | json a_trace=0.467491780376 repeat_share=0.272790033385 | match=True
