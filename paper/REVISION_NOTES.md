@@ -942,3 +942,13 @@ commit because `X_READCOST/analysis_followup/x_followup_results.json` is not on 
 numerical token in any manuscript is absent from the baseline or generated macros. Both documents
 compile with pdflatex (paper 8 pages, extended report 30 pages) with no undefined references; the
 blind builds contain no author, institution, acknowledged person, e-mail or repository owner name.
+
+## Review revision: Scope and Validity, caveats with their evidence, metric definitions
+
+Section IX replaced by a 94-word "Scope and Validity" paragraph; each former IX caveat moved to the
+section where its claim first appears (Lease renewal and zero-delay exception to VI-C, tracing to
+VII, WAL alternatives to VIII, censored tails to V, protocol history and deviations to IV);
+definitions added for Count, Distinct, repeats and windows, the q decomposition, the band and
+renewal criteria, writers, readers, response and service time; Campaign F wording reconciled with
+its estimates. No verdict, threshold or model changed. Details, the claim-to-evidence check and the
+open discrepancies are in `paper/revision/HANDOFF.md`.

@@ -79,6 +79,15 @@ def session1(d):
     k2 = [v['mean'] for k, v in bands.items() if k in passed and (k.endswith('second') or '_second' in k)]
     k1 = [v['mean'] for k, v in bands.items() if k in passed and k.endswith('inline')]
     require(len(k2) + len(k1) == 27, 'band split')
+    bounds = {tuple(v['bounds']) for v in bands.values()}
+    require(bounds == {(1.9, 2.1), (.95, 1.05)}, f'band bounds changed: {bounds}')
+    out['ClBandTwo'], out['ClBandOne'] = '[1.90, 2.10]', '[0.95, 1.05]'
+    out['ClQFailPct'] = f'{100 * (fail["mean"] / 2 - 1):.1f}'
+    out['ClQInlineAtFail'] = n3(bands['CA_r16_d0000_inline']['mean'])
+    require(bands['CA_r16_d0000_inline']['supported'], 'k=1 at r16 d0 no longer in band')
+    step_fail_cell = a['H_CA4']['settings']['CA_r16_d0000_second_A']
+    require(step_fail_cell['supported'], 'r16 d0 CoarseLock model cell no longer passes')
+    out['ClModelStepErrAtFail'] = f"{100 * step_fail_cell['predictors']['step']['mean_error']:.1f}"
     out.update(ClBandPassed=str(len(passed)), ClBandPlanned=str(len(bands)),
                ClQSecondRange=span(k2), ClQInlineRange=span(k1),
                ClQFail=n3(fail['mean']), ClQFailCI=ci(fail['t_ci']))
@@ -93,6 +102,8 @@ def session1(d):
         for dose, name in ((0, 'Zero'), (20, 'Twenty'), (200, 'TwoHundred')):
             v = ca2[f'CA_r{r:02d}_d{dose:04d}']
             out[f'ClGain{"Four" if r == 4 else "Sixteen"}{name}'] = n2(v['geometric_mean_ratio'])
+            require(v['level'] == .95 and v['numerator'] == 'inline' and v['denominator'] == 'second', 'H-CA2 form')
+            out[f'ClGain{"Four" if r == 4 else "Sixteen"}{name}CI'] = f"{n3(v['geometric_mean_ratio'])} {ci(v['t_ci'])}"
     for r, name in ((4, 'Four'), (16, 'Sixteen')):
         v = e['H_CE2']['settings'][f'CE_r{r:02d}']
         out[f'ClNvmeGain{name}'] = n3(v['geometric_mean_ratio'])
@@ -125,6 +136,7 @@ def session1(d):
     out['ClStatsRatioRange'] = span(stats)
     out['ClTracedCoarseRange'] = span([v for k, v in traced.items() if '_A_' in k])
     out['ClTracedLeaseMax'] = n3(max(v for k, v in traced.items() if '_AMIN_' in k))
+    out['ClTracedLeaseMaxPct'] = f"{100 * (max(v for k, v in traced.items() if '_AMIN_' in k) - 1):.1f}"
     out['ClRecordingEquivalent'] = str(b['H_CB1']['supported_settings'])
     out['ClRecordingPlanned'] = str(b['H_CB1']['planned'])
     require(all(cb1[k]['supported'] for k in cb1 if '_stats_' in k), 'stats-only recording not neutral')
@@ -143,6 +155,11 @@ def session1(d):
         require(len(frees) == 4, f'C round {k}')
         spans.append(math.log(max(frees)) - math.log(min(frees)))
     out['ClMemLogFreeSpan'] = n3(sum(spans) / len(spans))
+    # Measured k (phase statistics) against the configured count, CoarseLock trials.
+    k2 = {t['k'] for o in (a, dd, e) for t in o['trials'].values() if t['arm'] == 'A' and t['cell'].endswith('second')}
+    k1 = [t['k'] for o in (a, dd, e) for t in o['trials'].values() if t['arm'] == 'A' and t['cell'].endswith('inline')]
+    require(k2 == {2} and min(k1) >= 1, 'measured k')
+    out['ClKInlineMax'] = f'{max(k1):.4f}'
     out['TblLeaseModelRows'] = lease_model_rows((a, dd, e))
     out['TblLinuxOutcomeRows'] = outcome_rows(a, b, c, dd, e)
     out['ClMemShareRange'] = span([c['cells'][f'M_w{w:04d}_same_off']['metrics']['memtable_share']['mean']
@@ -204,6 +221,8 @@ def session2_h(o):
     out['HCountRange'] = span([v['mean'] for v in s1.values()])
     out['HDistinctPfRange'] = span([v['mean'] for v in s2.values()])
     out['HDistinctGainRange'] = span([v['mean'] for v in s3.values()])
+    require(all(v['level'] == .95 and v['n'] == 15 for v in s3.values()), 'H-I3 interval level or rounds')
+    out['HDistinctGainCIs'] = '; '.join(f"{n3(s3[e]['mean'])} {ci(s3[e]['t_ci'])}" for e in CONFIRMATORY)
     go_distinct = [mean_of(o, f'{e}_go_A', 'a_distinct') for e in CONFIRMATORY]
     out['HDistinctGoRangeTwo'] = span(go_distinct, n2)
     out['HDistinctGo'] = ', '.join(n3(mean_of(o, f'{e}_go_A', 'a_distinct')) for e in CONFIRMATORY)
@@ -217,6 +236,21 @@ def session2_h(o):
     out['HRepeatPfRange'] = span(rep_pf)
     pend_pf = [mean_of(o, f'{e}_phasefair_A', 'repeat_pending_share') for e in CONFIRMATORY]
     out['HPendingPfRange'] = span(pend_pf)
+    # q = k x (reads per reader per acquisition): the throughput-counter ratio q/k and the
+    # trace count form are independent measurements of the second factor. Largest gap
+    # between their cell means over CoarseLock cells (all six entries, both locks).
+    gaps, ks = [], set()
+    for cell in {t['cell'] for t in o['trials'].values()}:
+        ts = [t for t in o['trials'].values() if t['cell'] == cell and t['arm'] == 'A']
+        ks.update(t['k'] for t in ts)
+        gaps.append(abs(sum(t['q'] / t['k'] for t in ts) / len(ts) - sum(t['a_count'] for t in ts) / len(ts)))
+    require(ks == {2}, f'measured k in H CoarseLock cells: {ks}')
+    out['HDecompMaxGap'] = f'{max(gaps):.4f}'
+    # Exploratory r=16, d=0, Go: repeats per reader slot (Count - Distinct, a linear
+    # difference of trial means) against repeats per read (mean of per-trial shares).
+    e = 'CI_r16_d0000_go_A'
+    out['HZeroRepeatPerSlotGoSixteen'] = n3(mean_of(o, e, 'a_count') - mean_of(o, e, 'a_distinct'))
+    out['HZeroRepeatShareGoSixteen'] = n3(mean_of(o, e, 'repeat_share'))
     # d = 0, exploratory.
     for e, name in zip(EXPLORATORY, ('Four', 'Sixteen')):
         for pol, pname in (('go', 'Go'), ('phasefair', 'Pf')):
@@ -276,6 +310,9 @@ def session2_f(o):
     out['FInteractionCI'] = ci([math.exp(x) for x in f3['t_ci']])
     same = o['rate_effect_context']['same']
     out['FRateSame'] = n3(same['geometric_mean_ratio'])
+    require(same['level'] == .9 and o['H_F2']['level'] == .9, 'F interval levels')
+    out['FRateSameCI'] = ci(same['t_ci'])
+    out['FRateShadowPct'] = f"{100 * (1 - f2['geometric_mean_ratio']):.1f}"
     out['FQRange'] = span([v['geometric_mean_ratio'] for v in o['H_F4']['combinations'].values()])
     out['FRivalRange'] = span([v['geometric_mean_ratio'] for v in o['sync_rival'].values()])
     # The rival has no Holm family in the protocol; its raw TOST p values are reported.
@@ -437,6 +474,7 @@ def figures(o_h, o_f, out_dir, timeline_dir=TIMELINE):
     import matplotlib.pyplot as plt
     import x_readcost_figures as base_fig
     base_fig.setup()
+    plt.rcParams['font.family'] = 'DejaVu Sans'  # Inter (CFF) triggered Poppler font-type warnings
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Measured timeline: writer and four readers, Go above, phase-fair below.
@@ -463,7 +501,7 @@ def figures(o_h, o_f, out_dir, timeline_dir=TIMELINE):
             ax.axvline(us(a_t), color='#cccccc', linewidth=.6, zorder=0)
         reads = sorted(((r['worker'], r['lock_acquired'], r['lock_enter'], r['lock_released'], r['io_blocks'])
                         for r in rows if r['op'] == 'r' and r['lock_acquired'] is not None), key=lambda x: (x[0], x[1]))
-        prev, per_window = {}, {}
+        prev, per_window, last = {}, {}, {}
         for w, a_t, e_t, r_t, io_b in reads:
             y = 3 - w
             win = bisect.bisect_left(times, a_t)
@@ -483,6 +521,12 @@ def figures(o_h, o_f, out_dir, timeline_dir=TIMELINE):
             if repeat:
                 repeats_shown += policy == 'go'
                 ax.annotate('repeat', (us(a_t) + width / 2, y + .24), fontsize=6, ha='center', va='bottom', color='#222222')
+                pa, pr, pio = last[w]
+                if not pio:
+                    ax.annotate(f'block-free read ({(pr - pa) / 1000:.1f} µs)', xy=(us(pa), y + .2), xytext=(us(pa) - 6, y + .62),
+                                fontsize=6, ha='right', va='center', color='#222222',
+                                arrowprops=dict(arrowstyle='->', lw=.6, color='#222222'))
+            last[w] = (a_t, r_t, io_b)
         # Name a reader with no read in a window where another reader repeated.
         for win, counts in per_window.items():
             if any(c > 1 for c in counts.values()):
@@ -499,8 +543,8 @@ def figures(o_h, o_f, out_dir, timeline_dir=TIMELINE):
         ax.spines[['top', 'right']].set_visible(False)
     axes[1].set_xlabel('time from excerpt start (µs); vertical lines are writer acquisitions')
     handles = [Patch(color='#333333', label='commit hold'), Patch(color='#999999', label='flush-check hold'),
-               Patch(color=COLORS['go'], label='read (one block)'),
-               Patch(facecolor='white', edgecolor='#555555', label='read (no block)'),
+               Patch(color=COLORS['go'], label='read (≥1 SSTable block)'),
+               Patch(facecolor='white', edgecolor='#555555', label='read (no SSTable block)'),
                Line2D([], [], color='#888888', linestyle=(0, (1, 1)), label='waiting for the lock')]
     fig.legend(handles=handles, loc='lower center', ncol=5, frameon=False, fontsize=6.5)
     fig.tight_layout(rect=(0, .06, 1, 1))

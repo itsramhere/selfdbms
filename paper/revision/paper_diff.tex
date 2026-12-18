@@ -1,0 +1,550 @@
+\documentclass[conference]{IEEEtran}
+%DIF LATEXDIFF DIFFERENCE FILE
+%DIF DEL /tmp/claude-0/s/141019251244/scratchpad/paper_old.tex   Fri Dec 18 18:39:19 2026
+%DIF ADD paper.tex                                               Fri Dec 18 18:44:27 2026
+% Double-blind toggle: \anonymoustrue hides the author block, acknowledgment,
+% repository URL and branch names. See paper/ANONYMIZATION.md for what else to check.
+\newif\ifanonymous\anonymousfalse
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\graphicspath{{paper/figures/x_readcost/}}
+\input{paper/generated/facts}
+\input{paper/generated/arms}
+\input{paper/generated/tablecount}
+\input{paper/generated/microbench}
+\input{paper/generated/campaign_facts}
+\input{paper/generated/paced}
+\input{paper/generated/settled}
+\input{paper/generated/followup}
+\input{paper/generated/mainpaper}
+\input{paper/generated/reanalysis}
+\input{paper/generated/cloudlab}
+%DIF PREAMBLE EXTENSION ADDED BY LATEXDIFF
+%DIF UNDERLINE PREAMBLE %DIF PREAMBLE
+\RequirePackage[normalem]{ulem} %DIF PREAMBLE
+\RequirePackage{color}\definecolor{RED}{rgb}{1,0,0}\definecolor{BLUE}{rgb}{0,0,1} %DIF PREAMBLE
+\providecommand{\DIFadd}[1]{{\protect\color{blue}\uwave{#1}}} %DIF PREAMBLE
+\providecommand{\DIFdel}[1]{{\protect\color{red}\sout{#1}}}                      %DIF PREAMBLE
+%DIF SAFE PREAMBLE %DIF PREAMBLE
+\providecommand{\DIFaddbegin}{} %DIF PREAMBLE
+\providecommand{\DIFaddend}{} %DIF PREAMBLE
+\providecommand{\DIFdelbegin}{} %DIF PREAMBLE
+\providecommand{\DIFdelend}{} %DIF PREAMBLE
+\providecommand{\DIFmodbegin}{} %DIF PREAMBLE
+\providecommand{\DIFmodend}{} %DIF PREAMBLE
+%DIF FLOATSAFE PREAMBLE %DIF PREAMBLE
+\providecommand{\DIFaddFL}[1]{\DIFadd{#1}} %DIF PREAMBLE
+\providecommand{\DIFdelFL}[1]{\DIFdel{#1}} %DIF PREAMBLE
+\providecommand{\DIFaddbeginFL}{} %DIF PREAMBLE
+\providecommand{\DIFaddendFL}{} %DIF PREAMBLE
+\providecommand{\DIFdelbeginFL}{} %DIF PREAMBLE
+\providecommand{\DIFdelendFL}{} %DIF PREAMBLE
+\newcommand{\DIFscaledelfig}{0.5}
+%DIF HIGHLIGHTGRAPHICS PREAMBLE %DIF PREAMBLE
+\RequirePackage{settobox} %DIF PREAMBLE
+\RequirePackage{letltxmacro} %DIF PREAMBLE
+\newsavebox{\DIFdelgraphicsbox} %DIF PREAMBLE
+\newlength{\DIFdelgraphicswidth} %DIF PREAMBLE
+\newlength{\DIFdelgraphicsheight} %DIF PREAMBLE
+% store original definition of \includegraphics %DIF PREAMBLE
+\LetLtxMacro{\DIFOincludegraphics}{\includegraphics} %DIF PREAMBLE
+\newcommand{\DIFaddincludegraphics}[2][]{{\color{blue}\fbox{\DIFOincludegraphics[#1]{#2}}}} %DIF PREAMBLE
+\newcommand{\DIFdelincludegraphics}[2][]{% %DIF PREAMBLE
+\sbox{\DIFdelgraphicsbox}{\DIFOincludegraphics[#1]{#2}}% %DIF PREAMBLE
+\settoboxwidth{\DIFdelgraphicswidth}{\DIFdelgraphicsbox} %DIF PREAMBLE
+\settoboxtotalheight{\DIFdelgraphicsheight}{\DIFdelgraphicsbox} %DIF PREAMBLE
+\scalebox{\DIFscaledelfig}{% %DIF PREAMBLE
+\parbox[b]{\DIFdelgraphicswidth}{\usebox{\DIFdelgraphicsbox}\\[-\baselineskip] \rule{\DIFdelgraphicswidth}{0em}}\llap{\resizebox{\DIFdelgraphicswidth}{\DIFdelgraphicsheight}{% %DIF PREAMBLE
+\setlength{\unitlength}{\DIFdelgraphicswidth}% %DIF PREAMBLE
+\begin{picture}(1,1)% %DIF PREAMBLE
+\thicklines\linethickness{2pt} %DIF PREAMBLE
+{\color[rgb]{1,0,0}\put(0,0){\framebox(1,1){}}}% %DIF PREAMBLE
+{\color[rgb]{1,0,0}\put(0,0){\line( 1,1){1}}}% %DIF PREAMBLE
+{\color[rgb]{1,0,0}\put(0,1){\line(1,-1){1}}}% %DIF PREAMBLE
+\end{picture}% %DIF PREAMBLE
+}\hspace*{3pt}}} %DIF PREAMBLE
+} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddbegin}{\DIFaddbegin} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddend}{\DIFaddend} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelbegin}{\DIFdelbegin} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelend}{\DIFdelend} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddbegin}{\DIFOaddbegin \let\includegraphics\DIFaddincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddend}{\DIFOaddend \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelbegin}{\DIFOdelbegin \let\includegraphics\DIFdelincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelend}{\DIFOaddend \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddbeginFL}{\DIFaddbeginFL} %DIF PREAMBLE
+\LetLtxMacro{\DIFOaddendFL}{\DIFaddendFL} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelbeginFL}{\DIFdelbeginFL} %DIF PREAMBLE
+\LetLtxMacro{\DIFOdelendFL}{\DIFdelendFL} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddbeginFL}{\DIFOaddbeginFL \let\includegraphics\DIFaddincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFaddendFL}{\DIFOaddendFL \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelbeginFL}{\DIFOdelbeginFL \let\includegraphics\DIFdelincludegraphics} %DIF PREAMBLE
+\DeclareRobustCommand{\DIFdelendFL}{\DIFOaddendFL \let\includegraphics\DIFOincludegraphics} %DIF PREAMBLE
+%DIF COLORLISTINGS PREAMBLE %DIF PREAMBLE
+\RequirePackage{listings} %DIF PREAMBLE
+\RequirePackage{color} %DIF PREAMBLE
+\lstdefinelanguage{DIFcode}{ %DIF PREAMBLE
+%DIF DIFCODE_UNDERLINE %DIF PREAMBLE
+  moredelim=[il][\color{red}\sout]{\%DIF\ <\ }, %DIF PREAMBLE
+  moredelim=[il][\color{blue}\uwave]{\%DIF\ >\ } %DIF PREAMBLE
+} %DIF PREAMBLE
+\lstdefinestyle{DIFverbatimstyle}{ %DIF PREAMBLE
+	language=DIFcode, %DIF PREAMBLE
+	basicstyle=\ttfamily, %DIF PREAMBLE
+	columns=fullflexible, %DIF PREAMBLE
+	keepspaces=true %DIF PREAMBLE
+} %DIF PREAMBLE
+\lstnewenvironment{DIFverbatim}{\lstset{style=DIFverbatimstyle}}{} %DIF PREAMBLE
+\lstnewenvironment{DIFverbatim*}{\lstset{style=DIFverbatimstyle,showspaces=true}}{} %DIF PREAMBLE
+%DIF END PREAMBLE EXTENSION ADDED BY LATEXDIFF
+
+\begin{document}
+\raggedbottom
+\title{Lock Admission Coupling in an LSM Commit Path: A Controlled Study}
+\ifanonymous
+\author{\IEEEauthorblockN{Anonymous author(s)}\IEEEauthorblockA{Submission under double-blind review}}
+\else
+\author{\IEEEauthorblockN{V V Ramarathinam Iyer}
+\IEEEauthorblockA{\textit{Department of Database Systems, School of Computer Science and Engineering} \\
+\textit{Vellore Institute of Technology}, Vellore, Tamil Nadu, India \\
+Email: ram.iyer200722@gmail.com}
+}
+\fi
+\maketitle
+\begin{abstract}
+An LSM engine that holds its manager read lock across a lookup makes the writer's exclusive acquisitions wait for SSTable I/O. We measure what that costs and \DIFdelbegin \DIFdel{why reads respond as they do}\DIFdelend \DIFaddbegin \DIFadd{how the lock admits readers}\DIFaddend , comparing a coarse read lock (CoarseLock), per-table leases, and immutable reader sets in one Go engine, \DIFdelbegin \DIFdel{with injected delay setting read cost}\DIFdelend \DIFaddbegin \DIFadd{mostly with injected read delay}\DIFaddend , in campaigns whose protocols were frozen before \DIFdelbegin \DIFdel{any trial}\DIFdelend \DIFaddbegin \DIFadd{their confirmatory trials}\DIFaddend : \FollowTotalTrials{} trials on a Windows laptop and \ClTrialsTotal{} on a Linux server. \DIFdelbegin \DIFdel{Below writer capacity , }\DIFdelend \DIFaddbegin \DIFadd{On Windows, below writer capacity }\DIFaddend CoarseLock matched write throughput \DIFaddbegin \DIFadd{within the equivalence margin }\DIFaddend but raised median write response up to 2.66 times; with a saturated writer it completed up to 69\% fewer writes. \DIFdelbegin \DIFdel{Its reads followed admission coupling: each exclusive acquisition admits about one read per reader , so reads were $k\,r\,W$ for $k$ }\DIFdelend \DIFaddbegin \DIFadd{Under writer saturation, CoarseLock's mean reads per reader per commit were within 5\% of the number of exclusive }\DIFaddend acquisitions per commit, \DIFdelbegin \DIFdel{$r$ readers and write rate $W$. Removing a redundant second acquisition halved reads per reader per commit, as predicted, on both hosts and with }\DIFdelend \DIFaddbegin \DIFadd{$k\in\{1,2\}$, in }\ClBandPassed{} \DIFadd{of }\ClBandPlanned{} \DIFadd{Linux settings, including }\DIFaddend up to eight writers and\DIFdelbegin \DIFdel{real NVMe reads. The rule holds in aggregate, not per reader: under }\DIFdelend \DIFaddbegin \DIFadd{, separately, direct NVMe reads; the exception was }\ClQFail{} \DIFadd{at $k=2$ with sixteen readers and no injected delay. This admission-coupling model holds for saturated CoarseLock workloads; its renewal extension failed for leases. The coupling is aggregate: }\DIFaddend Go's reader-writer mutex \DIFdelbegin \DIFdel{only }%DIFDELCMD < \HDistinctGoRangeTwo{} %%%
+\DIFdel{of reader-window slots held a distinct reader, }\DIFdelend and a phase-fair lock \DIFdelbegin \DIFdel{raised that to 0.997}\DIFdelend \DIFaddbegin \DIFadd{both admitted approximately one read per reader per window at 20 and 200~$\mu$s, yet distinct readers occupied 0.721}\DIFaddend --0\DIFdelbegin \DIFdel{.999 at nearly the same aggregate rate. A supporting experiment shows that reads scale }\DIFdelend \DIFaddbegin \DIFadd{.825 of reader slots under Go's lock and }\HDistinctPfRange{} \DIFadd{under the phase-fair lock. At fixed write rates, reads scaled }\DIFaddend with the time the writer \DIFdelbegin \DIFdel{leaves }\DIFdelend \DIFaddbegin \DIFadd{left }\DIFaddend the lock free\DIFdelbegin \DIFdel{and that memory hits explain the rest. The coupling model fails for leases and is scoped to CoarseLock}\DIFdelend \DIFaddbegin \DIFadd{, and capacity was higher when writes targeted the keys being read}\DIFaddend .
+\end{abstract}
+\begin{IEEEkeywords}
+LSM tree, reader-writer lock, admission policy, phase-fair lock, controlled experiment.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+An LSM engine buffers updates in memory and writes sorted runs to disk~\cite{oneil1996lsm,luo2020}. Readers need stable file references while flushes and compactions replace those runs. Holding the manager's read lock across a lookup gives that protection, but every exclusive acquisition then waits for the lookup, including its file I/O. Production engines instead take references under a short coordination lock and release it before reading~\cite{leveldb,rocksdb,pebble}. We ask what the coarse lock costs, and how much of its effect on reads comes from the way the lock admits readers and writers rather than from the I/O it protects.
+
+The admission rule matters because a saturated writer turns it into a throughput law. Go's \texttt{RWMutex} makes new readers wait once a writer is pending and releases the queued readers when the writer unlocks~\cite{goRWMutex}. If each exclusive acquisition then admits \DIFdelbegin \DIFdel{about }\DIFdelend \DIFaddbegin \DIFadd{approximately }\DIFaddend one read per reader, reads become \DIFdelbegin \DIFdel{$R\simeq k\,r\,W$ }\DIFdelend \DIFaddbegin \DIFadd{$R\approx k\,r\,W$ }\DIFaddend for $k$ exclusive acquisitions per commit, $r$ readers and write throughput $W$. In our engine the default commit path takes the exclusive lock twice per commit, once to commit and once for a flush check that is redundant when no flush is due, so $k=2$ (Fig.~\ref{fig:timeline}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.985cm,y=1cm,font=\scriptsize]
+\node[anchor=east] at (-0.15,3.8) {CoarseLock writer};
+\node[anchor=east] at (-0.15,2.8) {CoarseLock reader};
+\node[anchor=east] at (-0.15,1.75) {Lease writer};
+\node[anchor=east] at (-0.15,0.7) {Lease reader};
+\foreach \y in {3.8,1.75}{
+ \filldraw[fill=gray!35] (0,\y-0.11) rectangle (2.55,\y+0.11);
+ \node[font=\tiny,anchor=south] at (1.275,\y+0.24) {Lock: check + fsync};
+ \filldraw[fill=gray!35] (3.8,\y-0.11) rectangle (4.22,\y+0.11);
+ \node[font=\tiny,anchor=south] at (4.01,\y+0.24) {Lock};
+ \fill[gray!35] (5.55,\y-0.11) rectangle (6.45,\y+0.11);
+ \draw (6.45,\y+0.11)--(5.55,\y+0.11)--(5.55,\y-0.11)--(6.45,\y-0.11);
+ \draw (6.45,\y-0.11)--(6.39,\y-0.055)--(6.51,\y)--(6.39,\y+0.055)--(6.45,\y+0.11);
+ \node[font=\tiny,anchor=south] at (6.0,\y+0.24) {next commit};
+}
+\foreach \xa/\xb in {2.55/3.8,4.22/5.55}{
+ \filldraw[draw=gray!60,fill=gray!12] (\xa,3.69) rectangle (\xb,3.91);
+ \node[font=\tiny,anchor=south] at ({(\xa+\xb)/2},4.04) {wait};
+}
+\draw[densely dotted,thick] (0,2.8)--(2.55,2.8);
+\node[font=\tiny,anchor=south] at (1.275,3.04) {blocked};
+\draw[line width=1.2pt] (2.55,2.8)--(3.8,2.8);
+\node[font=\tiny,anchor=south] at (3.175,3.04) {read 1};
+\draw[densely dotted,thick] (3.8,2.8)--(4.22,2.8);
+\draw[line width=1.2pt] (4.22,2.8)--(5.55,2.8);
+\node[font=\tiny,anchor=south] at (4.885,3.04) {read 2};
+\draw[densely dotted,thick] (5.55,2.8)--(6.5,2.8);
+\draw[densely dotted,thick] (0,0.7)--(2.55,0.7);
+\node[font=\tiny,anchor=south] at (1.275,0.94) {blocked};
+\draw[line width=1.4pt] (2.55,0.7)--(2.7,0.7);
+\node[font=\tiny,anchor=south] at (2.625,0.94) {RLock};
+\draw[dashed,thick] (2.7,0.7)--(6.0,0.7);
+\node[font=\tiny,anchor=south] at (4.35,0.94) {I/O outside lock};
+\draw[densely dotted,thick] (6.0,0.7)--(6.5,0.7);
+\node[font=\tiny,anchor=south] at (6.25,0.94) {blocked};
+\draw[->] (0,0.1)--(6.55,0.1);
+\node[font=\tiny,anchor=north] at (3.275,-0.02) {time (schematic, not to scale)};
+\end{tikzpicture}
+\caption{One commit cycle under CoarseLock and Lease with the default two exclusive acquisitions per commit (schematic; a measured trace is Fig.~\ref{fig:cltimeline}). Under CoarseLock the reader's I/O is inside the read lock, and each exclusive acquisition is followed by \DIFdelbeginFL \DIFdelFL{about }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{approximately }\DIFaddendFL one read \emph{per reader on average}; which reader completes a given read depends on the lock's admission policy (Section~\ref{sec:identity}). Under Lease the reader's I/O is outside the lock and can outlast the short second acquisition.}
+\label{fig:timeline}
+\end{figure}
+
+We compare CoarseLock with per-table leases (Lease) and immutable reader sets (Snapshot) in one Go LSM engine \DIFdelbegin \DIFdel{, with injected delay setting read cost, }\DIFdelend on a Windows laptop and a Linux server. The paper makes three primary contributions and one supporting one:
+\begin{itemize}
+\item \textbf{The cost of holding the read lock across SSTable I/O, by load regime.} \DIFdelbegin \DIFdel{Below }\DIFdelend \DIFaddbegin \DIFadd{On Windows, below }\DIFaddend writer capacity the cost \DIFdelbegin \DIFdel{is }\DIFdelend \DIFaddbegin \DIFadd{was }\DIFaddend median write response, up to 2.66 times, and not throughput; with a saturated writer it \DIFdelbegin \DIFdel{is }\DIFdelend \DIFaddbegin \DIFadd{was }\DIFaddend lost writes, up to 69\% (Section~\ref{sec:cost}).
+\item \textbf{Admission coupling in the CoarseLock commit path\DIFdelbegin \DIFdel{, established and validated}\DIFdelend .} \DIFdelbegin \DIFdel{Reads }\DIFdelend \DIFaddbegin \DIFadd{Under writer saturation, reads }\DIFaddend per reader per commit \DIFdelbegin \DIFdel{equal the exclusive acquisitions per commit; removing the redundant acquisition halves them, as predicted, on two hosts, with up to eight writers }\DIFdelend \DIFaddbegin \DIFadd{were approximately $k$ for $k\in\{1,2\}$: within 5\% in }\ClBandPassed{} \DIFadd{of }\ClBandPlanned{} \DIFadd{Linux settings, with multiple writers (D) and, separately, direct NVMe reads (E), }\DIFaddend and \DIFdelbegin \DIFdel{with real NVMe reads . We state the model's assumptions, where it applies and where it fails }\DIFdelend \DIFaddbegin \DIFadd{within 1\% in every Windows Mixed, Churn and intervention trial; removing the redundant acquisition approximately halved them. }\DIFaddend (Section~\ref{sec:admission}).
+\item \textbf{\DIFdelbegin \DIFdel{Admission policy decides who }\DIFdelend \DIFaddbegin \DIFadd{Similar }\DIFaddend reads \DIFaddbegin \DIFadd{per reader per window}\DIFaddend , \DIFdelbegin \DIFdel{not how many}\DIFdelend \DIFaddbegin \DIFadd{different participation}\DIFaddend .} \DIFdelbegin \DIFdel{Under }\DIFdelend Go's \texttt{RWMutex} \DIFaddbegin \DIFadd{and a phase-fair lock admitted approximately one read per reader per window, but under Go's lock }\DIFaddend a reader that \DIFdelbegin \DIFdel{finishes a block-free read can }\DIFdelend \DIFaddbegin \DIFadd{finished a read without touching an SSTable block could }\DIFaddend be admitted twice in \DIFdelbegin \DIFdel{one }\DIFdelend \DIFaddbegin \DIFadd{a }\DIFaddend window while another queued reader \DIFdelbegin \DIFdel{is not admitted at all; a }\DIFdelend \DIFaddbegin \DIFadd{read nothing. The }\DIFaddend phase-fair lock \DIFdelbegin \DIFdel{gives }\DIFdelend \DIFaddbegin \DIFadd{gave }\DIFaddend near-complete \DIFdelbegin \DIFdel{individual participation at almost the same aggregate admission rate, at a throughput cost we report }\DIFdelend \DIFaddbegin \DIFadd{participation in the tested windows, at an exploratory throughput cost }\DIFaddend (Section~\ref{sec:identity}).
+\item \textbf{Supporting: the writer's hold and \DIFdelbegin \DIFdel{memory hits}\DIFdelend \DIFaddbegin \DIFadd{key overlap}\DIFaddend .} At \DIFdelbegin \DIFdel{a fixed write rate reads scale }\DIFdelend \DIFaddbegin \DIFadd{fixed write rates, Snapshot reads scaled }\DIFaddend with the share of time the writer \DIFdelbegin \DIFdel{leaves }\DIFdelend \DIFaddbegin \DIFadd{left }\DIFaddend the lock free, and \DIFdelbegin \DIFdel{memory hits explain why capacity rises }\DIFdelend \DIFaddbegin \DIFadd{capacity rose }\DIFaddend with write rate \DIFdelbegin \DIFdel{on read keys ; this replaces an explanation that had failed twice }\DIFdelend \DIFaddbegin \DIFadd{only when writes targeted read keys }\DIFaddend (Section~\ref{sec:writer}).
+\end{itemize}
+\DIFdelbegin \DIFdel{Unresolved findings and negative results are kept in Section~\ref{sec:limits}.
+}\DIFdelend 
+
+\section{Background and Related Work}
+\label{sec:related}
+\textit{Reader-writer admission.} A reader-writer lock admits concurrent readers and excludes writers~\cite{courtois1971}; its admission policy decides who waits. Reader-preference, writer-preference and fair queue-based locks have long been distinguished~\cite{mellor1991,hsieh1992,krieger1993}, and recent work still tunes queue fairness against throughput~\cite{hoshino2025}. Phase-fair locks alternate reader and writer phases so that a reader waits for at most one writer phase, which bounds blocking in real-time systems~\cite{brandenburg2009,brandenburg2010}. Reader-biased and NUMA-aware designs lower \DIFdelbegin \DIFdel{the costof read acquisition on many cores~\mbox{%DIFAUXCMD
+\cite{calciu2013,liu2014,bravo2019}}\hskip0pt%DIFAUXCMD
+, and admission that favours a subset of }\DIFdelend \DIFaddbegin \DIFadd{read-acquisition cost~\mbox{%DIFAUXCMD
+\cite{calciu2013,liu2014,bravo2019}}\hskip0pt%DIFAUXCMD
+; favouring some }\DIFaddend waiters can raise throughput at the expense of fairness~\cite{dice2017}. Go's \texttt{RWMutex} blocks new readers once a writer is pending and, at writer release, returns the waiting readers' slots through a runtime semaphore \DIFdelbegin \DIFdel{without handing }\DIFdelend \DIFaddbegin \DIFadd{that does not hand }\DIFaddend a slot to a specific waiter~\DIFdelbegin \DIFdel{\mbox{%DIFAUXCMD
+\cite{goRWMutex,goRWMutexSrc}}\hskip0pt%DIFAUXCMD
+}\DIFdelend \DIFaddbegin \DIFadd{\mbox{%DIFAUXCMD
+\cite{goRWMutex,goRWMutexSrc,goSemaSrc}}\hskip0pt%DIFAUXCMD
+}\DIFaddend . These works study the lock \DIFdelbegin \DIFdel{, }\DIFdelend mostly in isolation\DIFdelbegin \DIFdel{from the operation it protects. We study what an admission rule does inside an LSM commit path: }\DIFdelend \DIFaddbegin \DIFadd{; we study }\DIFaddend how many reads one writer acquisition admits \DIFaddbegin \DIFadd{inside an LSM commit path}\DIFaddend , and which readers get them.
+
+\textit{LSM concurrency and reference lifetimes.} LevelDB takes references on memtables and the current version under its mutex and releases it while reading, and releases it around log synchronization~\cite{leveldb}; RocksDB and Pebble readers reference a SuperVersion or read state~\cite{rocksdb,pebble}. Hazard pointers and epochs protect references without a lock held across the access~\cite{michael2004,hart2007}. These shorten the reader's hold and leave the writer's critical section in place. Other LSM work scales components and concurrency~\cite{golan2015,flodb2017,raju2017,lepers2019}, schedules internal I/O~\cite{balmau2019}, or studies write stalls~\cite{luo2019,dong2021}; group commit and early lock release shorten writer work~\cite{dewitt1984,aether2010}.
+
+\textit{What this adds.} We quantify the coarse lock's cost by load regime, \DIFdelbegin \DIFdel{establish a falsifiable }\DIFdelend \DIFaddbegin \DIFadd{test a }\DIFaddend coupling law for its reads \DIFdelbegin \DIFdel{and test it }\DIFdelend by changing the acquisition count, and separate aggregate admission from individual participation by changing only the lock policy. \DIFdelbegin \DIFdel{Our implementations do not reproduce LevelDB, RocksDB, or Pebble, and we }\DIFdelend \DIFaddbegin \DIFadd{We }\DIFaddend make no claim about \DIFdelbegin \DIFdel{their commit paths }\DIFdelend \DIFaddbegin \DIFadd{the commit paths of LevelDB, RocksDB, or Pebble}\DIFaddend .
+
+\section{Designs and Commit Path}
+\label{sec:designs}
+All designs share a skip-list memtable~\cite{pugh1990}, SSTables with 4~KiB data blocks and a flat sparse index, and one \texttt{ReadAt} per visited block; there is no application block cache. Every read first searches active and frozen memory under \texttt{Mu.RLock}. CoarseLock keeps that lock until the SSTable search ends. Lease copies table-reader pointers under the lock, takes an atomic lease on every active table, and searches outside the lock. Snapshot pins an immutable reader-set descriptor and searches outside the lock. Both replacements still take \texttt{Mu.RLock} to search memory (Table~\ref{tab:arms}).
+\begin{table}[t]
+\caption{Lifetime designs with the default commit path.}
+\label{tab:arms}\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{p{0.45\columnwidth}ccc}\toprule
+Property & CoarseLock & Lease & Snapshot\\\midrule
+\TblArmsRows
+\bottomrule\end{tabular}
+\end{table}
+
+\texttt{Transaction.Commit} takes \texttt{Mu.Lock}, validates conflicts, appends and synchronizes the WAL, updates memory, and unlocks. It then calls \texttt{checkAndTriggerFlush}, which reacquires the exclusive lock even when no flush is needed. Without a flush that second acquisition is redundant\DIFdelbegin \DIFdel{; an }\DIFdelend \DIFaddbegin \DIFadd{. Two }\DIFaddend experiment-only \DIFdelbegin \DIFdel{flag}\DIFdelend \DIFaddbegin \DIFadd{settings}\DIFaddend , off by default, \DIFaddbegin \DIFadd{change the commit path: a flag that }\DIFaddend moves the threshold check into the first hold and skips \DIFdelbegin \DIFdel{it }\DIFdelend \DIFaddbegin \DIFadd{the second acquisition }\DIFaddend ($k=1$)\DIFaddbegin \DIFadd{, and, in campaign F only, a fixed wait inside the first hold}\DIFaddend . Validation can read delayed SSTable blocks, and validation and fsync stay inside the exclusive hold in every design.
+
+\section{Method}
+\label{sec:method}
+\textit{Hosts.} The Windows host is a laptop with an AMD Ryzen 7 7445HS (six cores, twelve logical CPUs), 15.2~GiB RAM and a Samsung NVMe SSD, running Windows 11 on NTFS. The Linux host is a CloudLab \ClNodeType{} server: one Intel \ClCPU{} socket with \ClCores{} cores and \ClLogicalCPUs{} logical CPUs, \DIFdelbegin \DIFdel{Ubuntu with }\DIFdelend Linux \ClKernel{}, scratch data on a dedicated \ClDisk{} drive (ext4), \DIFdelbegin \DIFdel{performance governor, and no other workload during a campaign. Both }\DIFdelend \DIFaddbegin \DIFadd{and the performance governor. Campaigns ran one at a time with no other benchmark; one read-only file copy off the node overlapped part of A and D. Both hosts }\DIFaddend used go\GoVersion{}.
+
+\DIFdelbegin %DIFDELCMD < \textit{Workload.} %%%
+\DIFdelend \DIFaddbegin \textit{Workload and measures.} \DIFaddend Fixtures have 10,000 keys in four disjoint tables, 128-byte values, and uniform lookups with target hit ratio 0.95. Delay is injected before each point-read \texttt{ReadAt}, including writer validation; 20 and 200~$\mu$s use a yielding spin and 2~ms sleeps then spins. Linux campaigns \DIFdelbegin \DIFdel{also split }\DIFdelend \DIFaddbegin \DIFadd{A, B, D, E and H inject }\DIFaddend the reader's delay \DIFdelbegin \DIFdel{from the writer's validation delay, used real NVMe }\DIFdelend \DIFaddbegin \DIFadd{only, with zero validation delay; E instead }\DIFaddend reads through \texttt{O\_DIRECT} \DIFdelbegin \DIFdel{without injected delay(E), disjoint write keys for up to eight writers (D), and per-operation phase tracing (B, }\DIFdelend \DIFaddbegin \DIFadd{with no injected delay. Trials have a 2~s reader-only warmup, a 10~s window and a 200~ms cooldown, except for a 1~s warmup and 5~s window in B and H. Throughput counts completions inside the window. A }\emph{\DIFadd{saturated}} \DIFadd{writer is continuously active, issuing each commit when the previous one returns (Mixed and Linux A, B, D, E, }\DIFaddend H). \DIFaddbegin \DIFadd{A }\emph{\DIFadd{paced}} \DIFadd{writer issues commits at fixed intended times (Paced, Settled, Follow-up, C, F); service time runs from issue to completion and response time from the intended arrival, and a paced trial completing fewer than 0.95 of its offered writes is flagged as paced overload. Closed readers issue the next read when one completes; open readers arrive on a fixed schedule. }\DIFaddend Table~\ref{tab:campaigns} lists the campaigns.
+
+\begin{table*}[t]
+\caption{Campaigns. \DIFdelbeginFL \DIFdelFL{Every }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{Each }\DIFaddendFL protocol was frozen by commit hash before its \DIFdelbeginFL \DIFdelFL{first trial}\DIFdelendFL \DIFaddbeginFL \DIFaddFL{confirmatory trials}\DIFaddendFL ; rounds are paired units per cell. W: Windows laptop; L: Linux server. \DIFaddbeginFL \DIFaddFL{Pause: wait before every trial attempt. }\DIFaddendFL Full cells, hypotheses and outcomes are in the extended report~\cite{extended}.}
+\label{tab:campaigns}\centering\scriptsize\setlength{\tabcolsep}{2.5pt}
+\DIFdelbeginFL %DIFDELCMD < \begin{tabular}{@{}llp{0.50\textwidth}rrl@{}}\toprule
+%DIFDELCMD < Host & Campaign & What varies & Rounds & Trials & Used in\\\midrule
+%DIFDELCMD < W & Mixed, Publication, Churn & delay 0--2~ms, 4 and 16 readers, free-running writer; publication waits; flush-heavy load & 10 & \multirow{6}{*}{\FollowTotalTrials{}} & \ref{sec:cost}, \ref{sec:admission}\\
+%DIFDELCMD < W & Intervention & one or two exclusive acquisitions per commit, delay 0--2~ms & 5 & & \ref{sec:admission}\\
+%DIFDELCMD < W & Compaction, Table count & background compaction; 4 to 256 tables & 10 & & extended report\\
+%DIFDELCMD < W & Paced, Settled & writes paced below and near capacity; 20~s pauses & 10 & & \ref{sec:cost}\\
+%DIFDELCMD < W & Follow-up & write rate 183--732/s, hold share & 10 & & \ref{sec:writer}\\\midrule
+%DIFDELCMD < L & A: coupling & $k\in\{1,2\}$, 4 and 16 readers, reader delay 0--2~ms & 10 & \ClTrialsA{} & \ref{sec:admission}\\
+%DIFDELCMD < L & B: tracing & recording cost; phase traces, 5~s windows & 15 & \ClTrialsB{} & \ref{sec:identity}\\
+%DIFDELCMD < L & C: memtable & write rate 183--732/s, read or never-read write keys & 10 & \ClTrialsC{} & \ref{sec:writer}\\
+%DIFDELCMD < L & D: writers & 1, 2, 4, 8 writers on disjoint keys & 10 & \ClTrialsD{} & \ref{sec:admission}\\
+%DIFDELCMD < L & E: NVMe & real reads via \texttt{O\_DIRECT}, no injected delay & 10 & \ClTrialsE{} & \ref{sec:admission}\\
+%DIFDELCMD < L & H: identity & Go \texttt{RWMutex} vs phase-fair lock, traced & 15 & \ClTrialsH{} & \ref{sec:identity}\\
+%DIFDELCMD < L & F: hold & commit hold delay at fixed write rate & 10 & \ClTrialsF{} & \ref{sec:writer}\\\bottomrule
+%DIFDELCMD < \end{tabular}
+%DIFDELCMD < %%%
+\DIFdelendFL \DIFaddbeginFL \begin{tabular}{@{}llp{0.47\textwidth}rlrl@{}}\toprule
+Host & Campaign & What varies & Rounds & Pause & Trials & Used in\\\midrule
+W & Mixed, Publication, Churn & delay 0--2~ms, 4 and 16 readers, saturated writer; publication waits; flush-heavy load & 10 & none & \multirow{7}{*}{\FollowTotalTrials{}} & \ref{sec:cost}, \ref{sec:admission}\\
+W & Intervention & one or two exclusive acquisitions per commit, delay 0--2~ms & 5 & none & & \ref{sec:admission}\\
+W & Compaction, Table count & background compaction; 4 to 256 tables & 10 & none & & extended report\\
+W & Paced & writes paced below and above capacity, closed and open readers & 10 & none & & \ref{sec:cost}\\
+W & Settled & paced cells rerun with pauses; sentinel cells & 10 & 20~s & & \ref{sec:cost}\\
+W & Follow-up & paced write rate 183--732/s, hold share & 10 & 20~s & & \ref{sec:writer}\\\midrule
+L & A: coupling & $k\in\{1,2\}$, 4 and 16 readers, reader delay 0--2~ms & 10 & 20~s & \ClTrialsA{} & \ref{sec:admission}\\
+L & B: tracing & recording cost; phase traces, 5~s windows & 15 & 20~s & \ClTrialsB{} & \ref{sec:identity}\\
+L & C: memtable & paced write rate 183--732/s, read or never-read write keys & 10 & 20~s & \ClTrialsC{} & \ref{sec:writer}\\
+L & D: writers & 1, 2, 4, 8 writers on disjoint keys & 10 & 20~s & \ClTrialsD{} & \ref{sec:admission}\\
+L & E: NVMe & direct reads via \texttt{O\_DIRECT}, no injected delay & 10 & 20~s & \ClTrialsE{} & \ref{sec:admission}\\
+L & H: identity & Go \texttt{RWMutex} vs phase-fair lock, traced & 15 & 20~s & \ClTrialsH{} & \ref{sec:identity}\\
+L & F: hold & artificial commit hold at fixed paced write rate & 10 & 20~s & \ClTrialsF{} & \ref{sec:writer}\\\bottomrule
+\end{tabular}
+\DIFaddendFL \end{table*}
+
+\DIFdelbegin %DIFDELCMD < \textit{Design and statistics.} %%%
+\DIFdelend \DIFaddbegin \textit{Statistics.} \DIFaddend Pairing holds seeds and operation streams fixed within each unit \DIFaddbegin \DIFadd{(a round)}\DIFaddend , with randomized order\DIFaddbegin \DIFadd{; rounds are the replication unit}\DIFaddend . We write $r$ for readers, $d$ for delay, $W,R$ for write and read throughput, $S=W_{\mathrm{CL}}/W_{\mathrm{L}}$, and $q=R/(rW)$. Ratios are paired geometric means with Student $t$ \DIFdelbegin \DIFdel{intervals; equivalence uses the }\DIFdelend \DIFaddbegin \DIFadd{confidence intervals (CIs) at the stated level. Equivalence uses the author-selected }\DIFaddend margin $[0.90,1/0.90]$ \DIFdelbegin \DIFdel{, chosen by the author, }\DIFdelend with Holm-adjusted TOST~\cite{schuirmann1987,lakens2017,holm1979}; directional and band tests are Holm-adjusted within \DIFdelbegin \DIFdel{named }\DIFdelend \DIFaddbegin \DIFadd{each named family, not across }\DIFaddend families; trends use exact Page tests~\cite{page1963}. \DIFdelbegin \DIFdel{One }\DIFdelend \DIFaddbegin \DIFadd{Every protocol allowed one }\DIFaddend retry per failed trial\DIFdelbegin \DIFdel{was allowed; no Linux trial failed}\DIFdelend \DIFaddbegin \DIFadd{; no retained trial was retried}\DIFaddend .
+
+\DIFdelbegin %DIFDELCMD < \textit{Confirmatory and exploratory.} %%%
+\DIFdelend \DIFaddbegin \textit{Protocols.} \DIFadd{Each protocol was frozen by commit hash before its campaign's confirmatory trials; smoke, calibration and pilot trials run before a freeze are excluded from every analysis. }\DIFaddend Results tied to a pre-specified prediction are confirmatory and named by \DIFdelbegin \DIFdel{their }\DIFdelend hypothesis (Table~\ref{tab:prereg}); \DIFdelbegin \DIFdel{everything else is labelled exploratory, and no exploratory result is stated as established. Two Linux campaigns (}\DIFdelend \DIFaddbegin \DIFadd{others are labelled exploratory. Hypotheses arose from earlier outcomes, and there is a sole experimenter. Campaigns }\DIFaddend H and F \DIFdelbegin \DIFdel{) }\DIFdelend were designed after \DIFdelbegin \DIFdel{session-one results; their protocol discloses the post hoctrace inspection and }\DIFdelend \DIFaddbegin \DIFadd{inspecting campaign B's traces post hoc, and a }\DIFaddend container pilot that \DIFdelbegin \DIFdel{motivated them, and neither pilot enters any analysis. Trial spacing mattered on Windows: back-to-back trials raised the largest fsync, and later campaigns froze a 20~s pause }\DIFdelend \DIFaddbegin \DIFadd{checked their design was excluded. The Linux sessions logged three deviations: an analysis-loading fix before any data, the node type, and the read-only file copy during part of A and D; dropping the overlapping entry-rounds changed no verdict }\DIFaddend (extended report\DIFaddbegin \DIFadd{~\mbox{%DIFAUXCMD
+\cite{extended}}\hskip0pt%DIFAUXCMD
+, Appendix~D-C}\DIFaddend ).
+
+\begin{table*}[t]
+\caption{Main pre-specified predictions and outcomes. Supported and failed predictions are shown alike; all outcomes are in the extended report.}
+\label{tab:prereg}\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\DIFdelbeginFL %DIFDELCMD < \begin{tabular}{@{}llp{0.42\textwidth}p{0.30\textwidth}l@{}}\toprule
+%DIFDELCMD < Host & Prediction & In plain words & Outcome & Section\\\midrule
+%DIFDELCMD < W & H1 & CoarseLock/Lease write ratio falls as delay rises (saturated writer) & Supported & \ref{sec:cost}\\
+%DIFDELCMD < W & H-P2; H-M1--H-M3 & Below-capacity writes match; median response ratio rises with delay & Supported & \ref{sec:cost}\\
+%DIFDELCMD < W & H-P1, H-P3 & p99 response ratio rises with delay; higher-load writes separate at 200~$\mu$s & Failed; partly supported & \ref{sec:cost}\\
+%DIFDELCMD < W & Intervention P1--P3 & $q$ follows acquisition count; removing one lowers the read ratio & Supported & \ref{sec:admission}\\
+%DIFDELCMD < L & H-CA1, H-CD1, H-CE1 & CoarseLock $q$ within 5\% of $k$, by delay, writer count, NVMe reads & \ClBandPassed{}/\ClBandPlanned{} settings; fails at $r=16$, $d=0$ & \ref{sec:admission}\\
+%DIFDELCMD < L & H-CA2, H-CE2; H-CA3 & $k=1$ lowers the CoarseLock/Lease read ratio; raises CoarseLock writes & Supported with read cost; not at $d=0$ (4/6); supported & \ref{sec:admission}\\
+%DIFDELCMD < L & H-CA4, H-CD2, H-CE3 & Renewal $q$ model within 15\% in every cell & Failed for Lease (\ClModelLeaseFailA{}/\ClModelLeaseCellsA{}, \ClModelLeaseFailD{}/\ClModelLeaseCellsD{}, \ClModelLeaseFailE{}/\ClModelLeaseCellsE{} Lease cells) & \ref{sec:limits}\\
+%DIFDELCMD < L & H-CB1; H-CB2 & Recording is neutral; distinct readers per window near 1 under Go's lock & Failed (traced Lease); failed (0/4) & \ref{sec:identity}\\
+%DIFDELCMD < L & H-I1--H-I4 & Count near 1 for both locks; phase-fair restores identity; stealing signature & Supported (8/8, 4/4, 4/4, 4/4) & \ref{sec:identity}\\
+%DIFDELCMD < W, L & H-F1 (W); H-M1 (L) & Reads scale with free share across write rates & Failed; failed & \ref{sec:writer}\\
+%DIFDELCMD < L & H-F1--H-F4, H-X & At fixed rate reads scale with free share; memory-hit effect; sync costs through its hold & Supported & \ref{sec:writer}\\\bottomrule
+%DIFDELCMD < \end{tabular}
+%DIFDELCMD < %%%
+\DIFdelendFL \DIFaddbeginFL \begin{tabular}{@{}llp{0.40\textwidth}p{0.32\textwidth}l@{}}\toprule
+Host & Prediction & In plain words & Outcome & Section\\\midrule
+W & H1 & CoarseLock/Lease write ratio falls as delay rises (saturated writer) & Supported & \ref{sec:cost}\\
+W & H-P2; H-M1--H-M3 & Below-capacity writes match; median response ratio rises with delay & Supported & \ref{sec:cost}\\
+W & H-P1, H-P3 & p99 response ratio rises with delay; higher-load writes separate at 200~$\mu$s & Failed; partly supported & \ref{sec:cost}\\
+W & Intervention P1--P3 & $q$ follows acquisition count; removing one lowers the ratio of read ratios & Supported & \ref{sec:admission}\\
+L & H-CA1, H-CD1, H-CE1 & 95\% CI of CoarseLock $q$ within 5\% of $k$ & \ClBandPassed{}/\ClBandPlanned{} settings; fails at $k=2$, $r=16$, $d=0$ & \ref{sec:admission}\\
+L & H-CA2, H-CE2; H-CA3 & $k=1$ lowers the ratio of read ratios; raises CoarseLock writes & H-CA2 4/6 (not at $d=0$), H-CE2 2/2; supported (4/4) & \ref{sec:admission}\\
+L & H-CA4, H-CD2, H-CE3 & Renewal predictor within 15\% of $q$ in every cell & Failed. CoarseLock cells pass \ClModelCoarseCells{}/\ClModelCoarseCells{}; failing Lease cells: A \ClModelLeaseFailA{}/\ClModelLeaseCellsA{}, D \ClModelLeaseFailD{}/\ClModelLeaseCellsD{}, E \ClModelLeaseFailE{}/\ClModelLeaseCellsE{} & \ref{sec:admission}\\
+L & H-CB1; H-CB2 & Recording is neutral; trace measure in $[0.90,1.10]$ under Go's lock & Failed (traced Lease, \ClRecordingEquivalent{}/\ClRecordingPlanned{}); failed (0/4) & \ref{sec:identity}\\
+L & H-I1--H-I4 & Count in band for both locks; phase-fair Distinct in band and above Go's; timing signature & Supported (8/8, 4/4, 4/4, 4/4) & \ref{sec:identity}\\
+W, L & H-F1 (W); H-M1 (L) & Reads scale with free share across write rates & Failed; failed & \ref{sec:writer}\\
+L & H-F1--H-F4 (F) & At fixed rate reads scale with free share; shadow capacity equivalent across rates; read-key effect larger; sync reads fit free share & Supported & \ref{sec:writer}\\
+L & H-X (F) & Manipulation check: hold rises with the wait; no flushes; memory shares as designed & Supported & \ref{sec:writer}\\\bottomrule
+\end{tabular}
+\DIFaddendFL \end{table*}
+
+\section{What the Coarse Lock Costs}
+\label{sec:cost}
+Below capacity, holding the lock \DIFdelbegin \DIFdel{costs }\DIFdelend \DIFaddbegin \DIFadd{cost }\DIFaddend median write response and not write throughput (Windows). In the paced campaign CoarseLock's write throughput matched Lease's in \PacedHPTwoCount{}/6 below-capacity cells (H-P2). In the settled campaign, with sixteen readers and writes paced below capacity, the CoarseLock/Lease median response ratio rose with delay: \SettledMedianClosed{} at zero delay, 200~$\mu$s, and 2~ms with closed readers, and \SettledMedianOpen{} with open readers (H-M1, Page's $L=\SettledPageL$, Holm-adjusted $p=\SettledPageHolm$\DIFaddbegin \DIFadd{; 90\% CIs in the extended report}\DIFaddend ). Both lock waits behind the penalty were measured: at 2~ms with closed readers CoarseLock's first wait was \SettledLockWaitCL{}~ms and its flush check \SettledFlushCL{}~ms, against \SettledLockWaitL{} and \SettledFlushL{}~ms for Lease \DIFaddbegin \DIFadd{(95\% CIs)}\DIFaddend . The pre-specified p99 trend failed (H-P1)\DIFdelbegin \DIFdel{: }\DIFdelend \DIFaddbegin \DIFadd{. Unissued write ticks have no observed latency, so completion-only tails under paced overload cannot estimate the tail of all offered requests; }\DIFaddend every high-load round had \DIFaddbegin \DIFadd{such }\DIFaddend a censored component\DIFaddbegin \DIFadd{, }\DIFaddend and at low load the ratio did not rise.
+
+With a saturated writer the cost is write throughput, and it grows with the reader's hold (Fig.~\ref{fig:penalty}, H1). At about 34~$\mu$s and four readers CoarseLock completed 7.4\% fewer writes than Lease, ratio 0.926\DIFdelbegin \DIFdel{with }\DIFdelend \DIFaddbegin \DIFadd{, }\DIFaddend 95\% CI $[0.881,0.974]$; around 163--173~$\mu$s losses were 24--30\%, and around 1.9~ms they were 64--69\% (Page's $L=294$, exact one-sided $p=\HOneP$). Below about 40~$\mu$s the 7.4\% is a point estimate, not a bound: the sixteen-reader \DIFdelbegin \DIFdel{interval }\DIFdelend \DIFaddbegin \DIFadd{95\% CI }\DIFaddend includes no loss. The delay reaches the writer too: validation reads cost about one injected delay per commit for both CoarseLock and Lease, so the exclusive hold per commit grew from about 1.1~ms at zero delay to about 3.0~ms at 2~ms.
+\DIFaddbegin \textit{Lease versus Snapshot.} \DIFadd{These matched on throughput within the margin except under read-only load at 256 tables and sixteen readers (Lease 34\% fewer reads); publication waits were not shown equivalent.
+}\DIFaddend \begin{figure*}[t]
+\centering\includegraphics[width=0.74\textwidth]{fig_penalty_no_legacy.pdf}
+\caption{Windows, Mixed workload\DIFaddbeginFL \DIFaddFL{, saturated writer}\DIFaddendFL : paired CoarseLock/Lease write ratios (left) and read ratios (right) against CoarseLock's arithmetic mean trial read-lock hold, at four injected doses. Bars are 95\% paired log-$t$ CIs. Measured hold is descriptive, not a separately randomized treatment.}
+\label{fig:penalty}
+\end{figure*}
+
+\section{Admission Coupling in the CoarseLock Commit Path}
+\label{sec:admission}
+\subsection{The model and its assumptions}
+CoarseLock read more than Lease through the 200~$\mu$s dose and less at 2~ms (Fig.~\ref{fig:penalty}, right), a crossing that was not predicted. \DIFdelbegin \DIFdel{Admission coupling explains it. If each exclusive acquisition admits about one read per reader, then
+}\begin{displaymath}
+\DIFdel{R_{\mathrm{CL}}\simeq k\,r\,W_{\mathrm{CL}},\qquad q=\frac{R_{\mathrm{CL}}}{r\,W_{\mathrm{CL}}}\simeq k .
+%DIFDELCMD < \label{eq:coupling}%%%
+}\end{displaymath}%DIFAUXCMD
+\DIFdel{Since }\DIFdelend \DIFaddbegin \DIFadd{The identity }\DIFaddend $R=q\,r\,W$ \DIFdelbegin \DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{holds by definition of $q$, so }\DIFaddend the CoarseLock/Lease read ratio is the ratio of $q$ values times $S$: CoarseLock gains reads through a higher $q$ and loses them through lower $W$. The model \DIFdelbegin \DIFdel{rests on three assumptions. (i) }\emph{\DIFdel{The writer is saturated}}%DIFAUXCMD
+\DIFdel{: }\DIFdelend \DIFaddbegin \DIFadd{is the prediction
+}\begin{equation}
+\DIFadd{q=\frac{R_{\mathrm{CL}}}{r\,W_{\mathrm{CL}}}\approx k,\qquad\text{so}\qquad R_{\mathrm{CL}}\approx k\,r\,W_{\mathrm{CL}} .
+\label{eq:coupling}
+}\end{equation}
+\DIFadd{Over the same complete windows, with $J$ commits, $A$ exclusive acquisitions and $N$ reads, $q=(A/J)\times N/(rA)$ up to window-boundary effects. The first factor is the measured $k$: on Linux it was 2 in every $k=2$ trial and at most }\ClKInlineMax{} \DIFadd{in $k=1$ trials, where crossing the flush threshold adds acquisitions; on Windows $k$ is the configured count. Background flush publications are not writer acquisitions and are not counted. In campaign H, $q/k$ from counters and the traced Count (Section~\ref{sec:identity}) differed by at most }\HDecompMaxGap{} \DIFadd{per cell. The second factor, reads per reader per acquisition, is approximately one in aggregate when three conditions hold: (i) the writer is saturated, so }\DIFaddend it is pending or holding the lock almost continuously\DIFdelbegin \DIFdel{, so a reader that finishes a read meets a pending writer. }\DIFdelend \DIFaddbegin \DIFadd{; }\DIFaddend (ii) \DIFdelbegin \emph{\DIFdel{The read lock spans the whole read}}%DIFAUXCMD
+\DIFdel{, and a reader 's }\DIFdelend \DIFaddbegin \DIFadd{the read lock spans the whole read and the mean reader }\DIFaddend cycle, lock hold plus time outside the lock, is shorter than \DIFdelbegin \DIFdel{one window between exclusive acquisitions, so it is queued again before the next acquisition. }\DIFdelend \DIFaddbegin \DIFadd{the mean window between acquisitions; and }\DIFaddend (iii) \DIFdelbegin \emph{\DIFdel{Admission is writer-preferring with batch release}}%DIFAUXCMD
+\DIFdel{: }\DIFdelend \DIFaddbegin \DIFadd{admission is writer-preferring with batch release, so }\DIFaddend a pending writer blocks new readers \DIFdelbegin \DIFdel{, }\DIFdelend and its release admits the queued ones. \DIFdelbegin \DIFdel{Under these assumptions }\DIFdelend \DIFaddbegin \DIFadd{These conditions describe averages; they do not require that every reader has re-queued before every acquisition, and }\DIFaddend Eq.~\eqref{eq:coupling} \DIFdelbegin \DIFdel{is an aggregate law. It says how many reads one acquisition admits on average, not that each reader reads exactly once per window; }\DIFdelend \DIFaddbegin \DIFadd{says nothing about which reader completes a given read (}\DIFaddend Section~\ref{sec:identity}\DIFdelbegin \DIFdel{separates the two}\DIFdelend \DIFaddbegin \DIFadd{)}\DIFaddend .
+
+\subsection{Validation}
+On Windows, individual CoarseLock trials in the eight Mixed and three Churn cells had $q=\ReQAllCoarseTrialMin$--$\ReQAllCoarseTrialMax$ despite changing delay and reader count, \DIFdelbegin \DIFdel{while Lease and Snapshot, }\DIFdelend \DIFaddbegin \DIFadd{whereas trial $q$ for designs }\DIFaddend whose readers do I/O outside the lock \DIFdelbegin \DIFdel{, }\DIFdelend ranged from \ReQAllLeaseTrialMin{} to \ReQAllLeaseTrialMax{} for Lease \DIFaddbegin \DIFadd{and from }\ReQAllSnapshotTrialMin{} \DIFadd{to }\ReQAllSnapshotTrialMax{} \DIFadd{for Snapshot}\DIFaddend . The pre-specified intervention removed the redundant acquisition with five paired units per cell: CoarseLock trial $q$ ranged 2.002--2.013 for $k=2$ and 1.001--1.006 for $k=1$\DIFdelbegin \DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{; }\DIFaddend the six applicable \DIFdelbegin \DIFdel{ratio-of-read-ratios CIs }\DIFdelend \DIFaddbegin \DIFadd{95\% CIs of the ratio of read ratios, $(R_{\mathrm{CL}}/R_{\mathrm{L}})_{k=1}/(R_{\mathrm{CL}}/R_{\mathrm{L}})_{k=2}$, }\DIFaddend lay below one\DIFdelbegin \DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{; }\DIFaddend and all four higher-dose write-improvement CIs exceeded one. With one acquisition, CoarseLock's read advantage at zero and 20~$\mu$s was no longer detectable (for example \LowDoseReadFourTwenty{} and \LowDoseReadSixteenTwenty{}\DIFaddbegin \DIFadd{, 95\% CIs, }\DIFaddend at 20~$\mu$s with four and sixteen readers).
+\DIFdelbegin \DIFdel{With a saturated writer, then, readers in every design completed at most about two reads per reader per commit, so CoarseLock's read gain is a gain inside a starved regime.
+}\DIFdelend 
+
+On Linux the coupling replicated with ten paired rounds \DIFdelbegin \DIFdel{and widened its scope }\DIFdelend \DIFaddbegin \DIFadd{per setting }\DIFaddend (Table~\ref{tab:coupling}). \DIFdelbegin \DIFdel{CoarseLock }\DIFdelend \DIFaddbegin \DIFadd{The pre-specified band test required the 95\% CI of a setting's mean }\DIFaddend $q$ \DIFdelbegin \DIFdel{lay }\DIFdelend \DIFaddbegin \DIFadd{to lie }\DIFaddend within 5\% of $k$\DIFaddbegin \DIFadd{, in }\ClBandTwo{} \DIFadd{or }\ClBandOne{}\DIFadd{. It passed }\DIFaddend in \ClBandPassed{} of \ClBandPlanned{} \DIFdelbegin \DIFdel{pre-specified settings, within }%DIFDELCMD < \ClQMaxDevPct%%%
+\DIFdel{\% of $k$ in every passing one: }%DIFDELCMD < \ClQSecondRange{} %%%
+\DIFdel{for $k=2$ and }%DIFDELCMD < \ClQInlineRange{} %%%
+\DIFdel{for $k=1$, across }\DIFdelend \DIFaddbegin \DIFadd{settings: 16 in A (}\DIFaddend reader delays 0--2~ms\DIFdelbegin \DIFdel{(A), }\DIFdelend \DIFaddbegin \DIFadd{, four and sixteen readers, both $k$), 8 in D (}\DIFaddend one to eight writers on disjoint keys\DIFdelbegin \DIFdel{(D; }%DIFDELCMD < \ClWritersSecond{} %%%
+\DIFdel{and }%DIFDELCMD < \ClWritersInline{}%%%
+\DIFdel{), and real NVMe readswith no injected delay (E). }\DIFdelend \DIFaddbegin \DIFadd{, four readers, 20~$\mu$s) and 4 in E (direct NVMe reads). Passing means were within }\ClQMaxDevPct\DIFadd{\% of $k$. }\DIFaddend Removing the acquisition \DIFdelbegin \DIFdel{again lowered the CoarseLock/Lease read ratio }\DIFdelend \DIFaddbegin \DIFadd{lowered the same ratio of read ratios }\DIFaddend wherever reads had a cost: \DIFdelbegin %DIFDELCMD < \ClGainFourTwenty{} %%%
+\DIFdel{and }%DIFDELCMD < \ClGainSixteenTwenty{} %%%
+\DIFdelend \DIFaddbegin \ClGainFourTwentyCI{} \DIFadd{and }\ClGainSixteenTwentyCI{} \DIFaddend at 20~$\mu$s, \DIFdelbegin %DIFDELCMD < \ClGainFourTwoHundred{} %%%
+\DIFdel{and }%DIFDELCMD < \ClGainSixteenTwoHundred{} %%%
+\DIFdelend \DIFaddbegin \ClGainFourTwoHundredCI{} \DIFadd{and }\ClGainSixteenTwoHundredCI{} \DIFaddend at 200~$\mu$s \DIFaddbegin \DIFadd{(four and sixteen readers)}\DIFaddend , and \ClNvmeGainFour{} \ClNvmeGainFourCI{} and \ClNvmeGainSixteen{} \ClNvmeGainSixteenCI{} with NVMe reads (H-CA2, H-CE2\DIFaddbegin \DIFadd{; 95\% CIs}\DIFaddend ). It raised CoarseLock writes \ClWriteGainRange{} times at 200~$\mu$s and 2~ms (H-CA3).
+\begin{table}[t]
+\caption{CoarseLock reads per reader per commit, $q$, \DIFdelbeginFL \DIFdelFL{against }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{by configured }\DIFaddendFL exclusive acquisitions per commit, $k$. \DIFdelbeginFL \DIFdelFL{Ranges of cell means (}\DIFdelendFL Windows \DIFdelbeginFL \DIFdelFL{Mixed: }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{rows give ranges of }\DIFaddendFL trial values\DIFaddbeginFL \DIFaddFL{; Linux rows give ranges of setting means (ten rounds each}\DIFaddendFL )\DIFaddbeginFL \DIFaddFL{, with a 95\% CI for the failing setting}\DIFaddendFL . \DIFaddbeginFL \DIFaddFL{The 28 Linux settings are counted once: the $k=1$ setting at $r=16$, $d=0$ passed (}\ClQInlineAtFail{}\DIFaddFL{) and is in row 3.}\DIFaddendFL }
+\label{tab:coupling}\centering\scriptsize\DIFdelbeginFL %DIFDELCMD < \setlength{\tabcolsep}{2pt}
+%DIFDELCMD < \begin{tabular}{@{}llll@{}}\toprule
+%DIFDELCMD < Host, campaign & Varies & $q$ at $k=2$ & $q$ at $k=1$\\\midrule
+%DIFDELCMD < W Mixed, Churn & $r$, $d$ 0--2~ms & \ReQAllCoarseTrialMin--\ReQAllCoarseTrialMax & --\\
+%DIFDELCMD < W Intervention & $r$, $d$ 0--2~ms & 2.002--2.013 & 1.001--1.006\\
+%DIFDELCMD < L A, D, E (27 settings) & $r$, $d$, writers 1--8, NVMe & \ClQSecondRange & \ClQInlineRange\\
+%DIFDELCMD < L A, $r=16$, $d=0$ & & \ClQFail{} \ClQFailCI{} & in band\\
+%DIFDELCMD < L H (traced) & Go and phase-fair lock & see Table~\ref{tab:locks} & --\\\bottomrule
+%DIFDELCMD < \end{tabular}
+%DIFDELCMD < %%%
+\DIFdelendFL \DIFaddbeginFL \setlength{\tabcolsep}{1.5pt}
+\begin{tabular}{@{}llll@{}}\toprule
+Host, campaign & Varies & $q$, $k=2$ & $q$, $k=1$\\\midrule
+W Mixed, Churn & $r$, $d$ 0--2~ms & \ReQAllCoarseTrialMin--\ReQAllCoarseTrialMax & --\\
+W Intervention & $r$, $d$ 0--2~ms & 2.002--2.013 & 1.001--1.006\\
+L A, D, E (27 passing) & $r$, $d$, writers, I/O & \ClQSecondRange & \ClQInlineRange\\
+L A, $r=16$, $d=0$ (failing) & & \ClQFail{} \ClQFailCI{} & --\\\bottomrule
+\end{tabular}
+\DIFaddendFL \end{table}
+
+\subsection{Applicability and failure boundaries}
+The law held for \DIFdelbegin \DIFdel{CoarseLock with }\DIFdelend \DIFaddbegin \DIFadd{saturated CoarseLock workloads with $k\in\{1,2\}$, }\DIFaddend one to eight writers \DIFaddbegin \DIFadd{on Linux}\DIFaddend , four and sixteen readers, injected delays from zero to 2~ms, \DIFdelbegin \DIFdel{real NVMe reads, and both hosts. It has four boundaries. First, at sixteen readers with no delay on Linux }\DIFdelend \DIFaddbegin \DIFadd{and direct NVMe reads. One setting fell outside the band: at $k=2$, sixteen readers and no injected delay, }\DIFaddend $q$ was \ClQFail{} \DIFaddbegin \DIFadd{(95\% CI }\DIFaddend \ClQFailCI{}\DIFdelbegin \DIFdel{, above the band (H-CA1); with no read cost, readers exceed one read per reader per acquisition, and }\DIFdelend \DIFaddbegin \DIFadd{), }\ClQFailPct\DIFadd{\% above $k$. The excess persisted under the phase-fair lock (}\DIFaddend Section~\ref{sec:identity}\DIFdelbegin \DIFdel{shows that this is not reader stealing . Second, the removal did not lower the read ratio at zero delay }\DIFdelend \DIFaddbegin \DIFadd{, Table~\ref{tab:locks}), so permit stealing alone cannot explain it; its cause remains open. At zero delay the removal also left the ratio of read ratios near one }\DIFaddend (\ClGainFourZero{} and \ClGainSixteenZero{}), \DIFdelbegin \DIFdel{where reads cost almost nothing. Third, the law needs a saturated writer: below }\DIFdelend \DIFaddbegin \DIFadd{so H-CA2 held in four of six settings. Below }\DIFaddend capacity the writer is not continually pending, and at matched write rates \DIFaddbegin \DIFadd{on Windows }\DIFaddend the CoarseLock read gain was absent (\DIFdelbegin \DIFdel{Windows, }\DIFdelend descriptive).
+\DIFdelbegin \DIFdel{Fourth, it does not transfer to designs whose readers do I/O outside the lock. A renewal model that }\DIFdelend \DIFaddbegin 
+
+\DIFadd{The renewal extension }\DIFaddend adds the reader's cycle\DIFdelbegin \DIFdel{to Eq.~\eqref{eq:coupling} passed in all }%DIFDELCMD < \ClModelCoarseCells{} %%%
+\DIFdel{CoarseLock cells but failed in }%DIFDELCMD < \ClModelLeaseFailA{} %%%
+\DIFdel{of }%DIFDELCMD < \ClModelLeaseCellsA{}%%%
+\DIFdel{, }%DIFDELCMD < \ClModelLeaseFailD{} %%%
+\DIFdel{of }%DIFDELCMD < \ClModelLeaseCellsD{}%%%
+\DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{: with mean read-lock hold $h$ and mean time outside the lock $o$, $x=(h+o)\,k\,W$ }\DIFaddend and \DIFdelbegin %DIFDELCMD < \ClModelLeaseFailE{} %%%
+\DIFdel{of }%DIFDELCMD < \ClModelLeaseCellsE{} %%%
+\DIFdel{Lease cells }\DIFdelend \DIFaddbegin \DIFadd{$\hat q=k/\max(1,\lceil x\rceil)$ (frozen protocol; extended report Section~VIII-B). Its pre-specified criterion was a point criterion, mean relative error within 15\% per cell. Every CoarseLock cell passed, but there $\hat q=k$, so those passes restate the band test with a wider tolerance; the failing band setting passed it with error }\ClModelStepErrAtFail\DIFadd{\%, which is why the band test passed 27 of 28 settings and the model 28 of 28 CoarseLock cells. It failed in Lease cells in each campaign (counts in Table~\ref{tab:prereg})}\DIFaddend , always over-predicting \DIFdelbegin \DIFdel{(H-CA4, H-CD2, H-CE3). Where every CoarseLock prediction is $k$, those passes restate the band tests. }\DIFdelend \DIFaddbegin \DIFadd{$q$. Suppressing repeats with the phase-fair lock left Lease $q$ almost unchanged at four readers and raised it at sixteen, which weakens a single-cause explanation through reader stealing (extended report, Section~VIII-D). }\DIFaddend We therefore state the model for CoarseLock only.
+
+\section{Admission Policy and Individual Participation}
+\label{sec:identity}
+\DIFdelbegin \DIFdel{Equation~\eqref{eq:coupling} counts reads per window. }\DIFdelend \DIFaddbegin \textit{Measures.} \DIFaddend A window is the interval between two consecutive exclusive acquisitions \DIFdelbegin \DIFdel{, and we measure two things in it from per-operation traces: reads per reader per window, the count form, and distinct readers per reader slot, the identity form. Their difference is a }\emph{\DIFdel{repeat}}%DIFAUXCMD
+\DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{by the writer, commit or flush check, inside a trial's traced span. A read belongs to the window that contains its lock acquisition. In a window with $r$ readers, $N$ reads and $U$ distinct readers, Count $=N/r$ is reads per reader per window and Distinct $=U/r$ is the share of reader slots held by a distinct reader. Every read after }\DIFaddend a reader's \DIFdelbegin \DIFdel{second read }\DIFdelend \DIFaddbegin \DIFadd{first }\DIFaddend in a window \DIFaddbegin \DIFadd{is a }\emph{\DIFadd{repeat}}\DIFadd{, so repeats per reader slot are Count $-$ Distinct and the repeat share among reads is $(N-U)/N$; $r-U$ readers miss the window, and repeats equal missing readers only when $N=r$. Each trial pools all its complete windows ($N$, $U$ and windows summed) and each cell value is the arithmetic mean over fifteen rounds of these per-trial values. No trace ring overwrote records. A read is }\emph{\DIFadd{block-free}} \DIFadd{when it requested no SSTable data block (trace field }\texttt{\DIFadd{io\_blocks}} \DIFadd{zero), for example when served from memory; it may still have waited for the lock.
+}
+
+\textit{Trace evidence and throughput.} \DIFadd{Full tracing changes what it measures}\DIFaddend . Campaign B \DIFdelbegin \DIFdel{'s frozen trace measure turned out to be the identity form, although its protocol text described the count form; tested against }\DIFdelend \DIFaddbegin \DIFadd{found phase statistics alone neutral (ratios }\ClStatsRatioRange{}\DIFadd{), and A, D and E record only those, but full per-operation tracing raised throughput: CoarseLock by }\ClTracedCoarseRange{} \DIFadd{times and Lease by up to }\ClTracedLeaseMaxPct\DIFadd{\% at sixteen readers, beyond the margin (H-CB1, }\ClRecordingEquivalent{}\DIFadd{/}\ClRecordingPlanned{} \DIFadd{equivalent). Traces therefore show event order and reader identity, not representative throughput. B also pre-specified that the trace measure lie in }\DIFaddend $[0.90,1.10]$ under Go's lock\DIFdelbegin \DIFdel{it }\DIFdelend \DIFaddbegin \DIFadd{; its frozen code measured Distinct, although the protocol text described Count, and the test }\DIFaddend failed (H-CB2\DIFdelbegin \DIFdel{). The count form }\DIFdelend \DIFaddbegin \DIFadd{, 0/4), with Distinct }\ClBDistinct{} \DIFadd{while Count }\DIFaddend was about one\DIFdelbegin \DIFdel{, but only }%DIFDELCMD < \ClBDistinct{} %%%
+\DIFdel{of reader-window slots held a distinct reader at four and sixteen readers and 20 and 200~$\mu$s}\DIFdelend .
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.95\textwidth]{fig_cl_timeline.pdf}
+\caption{Measured CoarseLock trace excerpts, four readers, 20~$\mu$s delay, Linux (campaign H, round 1). Excerpts are chosen by a fixed rule: under Go's lock, the first window after 1~s that holds a repeat; under the phase-fair lock, the first commit after 1~s. Under Go's lock (top), after the commit releases, reader 0 completes a block-free read in under a microsecond \DIFaddbeginFL \DIFaddFL{(arrow)}\DIFaddendFL , is admitted again \DIFdelbeginFL \DIFdelFL{while }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{after }\DIFaddendFL the writer\DIFdelbeginFL \DIFdelFL{is already pending for the flush check}\DIFdelendFL \DIFaddbeginFL \DIFaddFL{'s flush-check }\texttt{\DIFaddFL{Lock}} \DIFaddFL{call}\DIFaddendFL , and reader 3, queued since before the commit, completes no read in that window (shaded). \DIFdelbeginFL \DIFdelFL{The }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{In the }\DIFaddendFL phase-fair \DIFdelbeginFL \DIFdelFL{lock }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{excerpt }\DIFaddendFL (bottom) \DIFdelbeginFL \DIFdelFL{admits }\DIFdelendFL each queued reader \DIFaddbeginFL \DIFaddFL{reads }\DIFaddendFL once per window. \DIFdelbeginFL \DIFdelFL{This is one excerpt}\DIFdelendFL \DIFaddbeginFL \DIFaddFL{The trace records lock events only}\DIFaddendFL ; \DIFdelbeginFL \DIFdelFL{the measured shares are in }\DIFdelendFL Table~\ref{tab:locks} \DIFaddbeginFL \DIFaddFL{gives the measured shares}\DIFaddendFL .}
+\label{fig:cltimeline}
+\end{figure*}
+
+\textit{Mechanism and test.} The traces suggested \DIFdelbegin \DIFdel{a specific }\DIFdelend \DIFaddbegin \DIFadd{an }\DIFaddend account (Fig.~\ref{fig:cltimeline}). When a writer releases Go's \texttt{RWMutex}, it \DIFdelbegin \DIFdel{returns one semaphore count }\DIFdelend \DIFaddbegin \DIFadd{adds one count to a runtime semaphore }\DIFaddend for each reader that queued while the writer was pending \DIFdelbegin \DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{and wakes waiters }\DIFaddend without handing a count to a \DIFdelbegin \DIFdel{particular reader~\mbox{%DIFAUXCMD
+\cite{goRWMutexSrc}}\hskip0pt%DIFAUXCMD
+}\DIFdelend \DIFaddbegin \DIFadd{specific goroutine; a goroutine arriving at the semaphore can take an available count first~\mbox{%DIFAUXCMD
+\cite{goRWMutexSrc,goSemaSrc}}\hskip0pt%DIFAUXCMD
+}\DIFaddend . A reader that finishes a short read and calls \texttt{RLock} \DIFaddbegin \DIFadd{again }\DIFaddend before a released reader has run can \DIFdelbegin \DIFdel{take such a }\DIFdelend \DIFaddbegin \DIFadd{therefore take that reader's }\DIFaddend count, so \DIFdelbegin \DIFdel{the window keeps $r$ reads while }\DIFdelend one reader reads twice \DIFdelbegin \DIFdel{and another not at all}\DIFdelend \DIFaddbegin \DIFadd{while another reads nothing}\DIFaddend . We call this \emph{permit stealing}. The \DIFdelbegin \DIFdel{repository's experimental }\DIFdelend \DIFaddbegin \DIFadd{tested }\DIFaddend phase-fair \DIFdelbegin \DIFdel{lock admits}\DIFdelend \DIFaddbegin \DIFadd{implementation is designed to admit}\DIFaddend , at a writer's release, \DIFdelbegin \DIFdel{exactly }\DIFdelend the readers holding tickets issued before the release and \DIFdelbegin \DIFdel{blocks }\DIFdelend \DIFaddbegin \DIFadd{to block }\DIFaddend later tickets while a writer waits\DIFdelbegin \DIFdel{, so it cannot be stolen from}\DIFdelend . Campaign H \DIFdelbegin \DIFdel{tested the account against two rivals, }\DIFdelend \DIFaddbegin \DIFadd{changed only the lock policy, with predictions frozen before any trial, and tested two named rivals: }\DIFaddend free-period re-entry\DIFdelbegin \DIFdel{(}\DIFdelend \DIFaddbegin \DIFadd{, in which }\DIFaddend readers re-enter before the writer calls \texttt{Lock}\DIFdelbegin \DIFdel{) }\DIFdelend \DIFaddbegin \DIFadd{, }\DIFaddend and a trace artifact \DIFdelbegin \DIFdel{, by changing only the lock policy, with predictions frozen before any trial}\DIFdelend \DIFaddbegin \DIFadd{unrelated to the previous read}\DIFaddend .
+
+\textit{Results (confirmatory).} All four predictions held (Table~\ref{tab:locks}\DIFdelbegin \DIFdel{; the extended report plots them). The count form }\DIFdelend \DIFaddbegin \DIFadd{). Count }\DIFaddend stayed at \HCountRange{} under both locks\DIFaddbegin \DIFadd{, inside the pre-specified band }\DIFaddend (H-I1, 8/8)\DIFaddbegin \DIFadd{; this is a band test for each lock, not a test of equivalence between locks}\DIFaddend . Under phase-fair\DIFdelbegin \DIFdel{the identity form }\DIFdelend \DIFaddbegin \DIFadd{, Distinct }\DIFaddend was \HDistinctPfRange{} (H-I2, 4/4)\DIFaddbegin \DIFadd{. Phase-fair minus Go, paired by round, Distinct rose by }\HDistinctGainCIs{} \DIFadd{at four readers (20}\DIFaddend , \DIFdelbegin %DIFDELCMD < \HDistinctGainRange{} %%%
+\DIFdel{above Go's lock in paired }\DIFdelend \DIFaddbegin \DIFadd{200~$\mu$s) and sixteen readers (20, 200~$\mu$s), 95\% CIs over fifteen }\DIFaddend rounds (H-I3, 4/4)\DIFdelbegin \DIFdel{, while }\DIFdelend \DIFaddbegin \DIFadd{; }\DIFaddend Go's lock again gave \HDistinctGo{}, replicating \DIFdelbegin \DIFdel{campaign B. Under }\DIFdelend \DIFaddbegin \DIFadd{B. The predicted timing signature also held under }\DIFaddend Go's lock \DIFaddbegin \DIFadd{(H-I4): }\DIFaddend \HPendingRange{} of repeats began their \texttt{RLock} after the \DIFdelbegin \DIFdel{writer that closes the window had begun its acquisition}\DIFdelend \DIFaddbegin \DIFadd{closing writer's }\texttt{\DIFadd{Lock}} \DIFadd{call was stamped, against near zero under free-period re-entry}\DIFaddend , and \HPrevShortRange{} followed a block-free read \DIFdelbegin \DIFdel{, although only }%DIFDELCMD < \HShortShareRange{} %%%
+\DIFdelend \DIFaddbegin \DIFadd{by the same reader, against about the block-free share }\DIFaddend of all reads\DIFdelbegin \DIFdel{were block-free (H-I4). Free-period re-entry predicts repeats only before the writer is pending, and }\DIFdelend \DIFaddbegin \DIFadd{, }\HShortShareRange{}\DIFadd{, under }\DIFaddend a trace artifact \DIFdelbegin \DIFdel{predicts no link }\DIFdelend \DIFaddbegin \DIFadd{unrelated }\DIFaddend to the previous read\DIFdelbegin \DIFdel{; neither fits}\DIFdelend \DIFaddbegin \DIFadd{. The stamp precedes the point inside }\texttt{\DIFadd{Lock}} \DIFadd{at which Go announces the pending writer, so a repeat that began between the two is counted as pending}\DIFaddend .
+
+\DIFdelbegin %DIFDELCMD < \textit{How certain is the mechanism.} %%%
+\DIFdel{The lock-policy }\DIFdelend \DIFaddbegin \textit{What is observed and what is inferred.} \DIFadd{The policy }\DIFaddend change is an intervention: \DIFdelbegin \DIFdel{holding }\DIFdelend \DIFaddbegin \DIFadd{with }\DIFaddend everything else fixed, the policy \DIFdelbegin \DIFdel{decides identity and leaves count unchanged. The signature in H-I4 matches permit stealing and not its rivals. The instrumentation, however, records }\DIFdelend \DIFaddbegin \DIFadd{changed Distinct and left Count near one. The traces record }\DIFaddend lock entry, acquisition and release\DIFdelbegin \DIFdel{times}\DIFdelend , not semaphore \DIFdelbegin \DIFdel{operations}\DIFdelend \DIFaddbegin \DIFadd{transfers}\DIFaddend , so the step in which one reader takes another's count is inferred from Go's implementation \DIFdelbegin \DIFdel{together with these timings, not observed}\DIFdelend \DIFaddbegin \DIFadd{and the timings, and these data do not exclude every possible instrumentation effect}\DIFaddend .
+
+\begin{table*}[t]
+\caption{Go's \texttt{RWMutex} (Go) against the \DIFaddbeginFL \DIFaddFL{tested }\DIFaddendFL phase-fair lock (PF), CoarseLock, campaign H\DIFdelbeginFL \DIFdelFL{, }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{. Each value is the arithmetic mean over }\DIFaddendFL fifteen paired rounds \DIFdelbeginFL \DIFdelFL{per cell}\DIFdelendFL \DIFaddbeginFL \DIFaddFL{of per-trial values pooled over all complete windows}\DIFaddendFL . Count \DIFdelbeginFL \DIFdelFL{: reads per reader per window. }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{$=N/r$ and }\DIFaddendFL Distinct \DIFdelbeginFL \DIFdelFL{: distinct readers }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{$=U/r$ }\DIFaddendFL per \DIFdelbeginFL \DIFdelFL{reader slot. Repeat }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{window; repeat }\DIFaddendFL share \DIFdelbeginFL \DIFdelFL{: repeats }\DIFdelendFL \DIFaddbeginFL \DIFaddFL{$=(N-U)/N$ }\DIFaddendFL per read. \DIFdelbeginFL \DIFdelFL{Last two columns: paired geometric }\DIFdelendFL PF/Go\DIFaddbeginFL \DIFaddFL{: paired geometric }\DIFaddendFL read and write \DIFaddbeginFL \DIFaddFL{throughput }\DIFaddendFL ratios \DIFaddbeginFL \DIFaddFL{(exploratory)}\DIFaddendFL . $^\dagger$Zero delay is exploratory.}
+\label{tab:locks}\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rl rr rr rr rr rr}\toprule
+ & & \multicolumn{2}{c}{$q$} & \multicolumn{2}{c}{Count} & \multicolumn{2}{c}{Distinct} & \multicolumn{2}{c}{Repeat share} & \multicolumn{2}{c}{PF/Go}\\
+$r$ & Delay & Go & PF & Go & PF & Go & PF & Go & PF & $R$ & $W$\\\midrule
+\TblLockRows
+\bottomrule\end{tabular}
+\end{table*}
+
+\DIFdelbegin %DIFDELCMD < \textit{Costs (exploratory).} %%%
+\DIFdel{Fairness was not free. At }\DIFdelend \DIFaddbegin \textit{Repetition and missed participation (exploratory).} \DIFadd{Under Go's lock the repeat share was }\HRepeatGoRange{} \DIFadd{at 20 and }\DIFaddend 200~$\mu$\DIFaddbegin \DIFadd{s; with no injected delay at sixteen readers, Count $-$ Distinct was }\HZeroRepeatPerSlotGoSixteen{} \DIFadd{repeats per reader slot and the repeat share }\HZeroRepeatShareGoSixteen{} \DIFadd{per read. Phase-fair admission cut the repeat share to }\HRepeatPfRange{}\DIFadd{. At zero delay phase-fair raised Distinct to }\HZeroDistinctPfFour{} \DIFadd{and }\HZeroDistinctPfSixteen{}\DIFadd{, but the $q$ excess of Section~\ref{sec:admission} persisted. Similar reads per window did not mean similar reads per second: at sixteen readers and 20~$\mu$}\DIFaddend s\DIFaddbegin \DIFadd{, Count was 1.006 and 1.004 but }\DIFaddend phase-fair \DIFaddbegin \DIFadd{read throughput was 0.955 of Go's. Phase-fair }\DIFaddend was throughput-neutral \DIFdelbegin \DIFdel{(CoarseLock read and write }\DIFdelend \DIFaddbegin \DIFadd{at 200~$\mu$s (CoarseLock }\DIFaddend ratios \HCostDTwoHundred{})\DIFdelbegin \DIFdel{. At }\DIFdelend \DIFaddbegin \DIFadd{; at }\DIFaddend sixteen readers with zero or 20~$\mu$s delay it lowered CoarseLock reads to \HCostCoarseRSixteen{} and writes to \HCostCoarseWSixteen{} of Go's\DIFdelbegin \DIFdel{, and Lease writes to }%DIFDELCMD < \HCostLeaseWSixteen{}%%%
+\DIFdel{. Phase-fair thus trades some throughput where reads are cheap for complete participation; whether that trade is worth it depends on whether per-reader progress matters, for example for tail latency of individual clients}\DIFdelend .
+
+\DIFdelbegin %DIFDELCMD < \textit{Relation between repetition, missed participation and policy.} %%%
+\DIFdel{Under a fixed count, every repeat in a window is matched by a reader that misses it. Go's admission lets block-free reads convert the release batch into repeats, so missed participation grows with the share of cheap reads and the number of readers: repeat shares were }%DIFDELCMD < \HRepeatGoRange{} %%%
+\DIFdel{at 20 and 200~$\mu$s and reached 0.717 at sixteen readers with no delay. Phase-fair admission reduced repeats to }%DIFDELCMD < \HRepeatPfRange{}%%%
+\DIFdel{, and most of those that remained entered before the writer was pending (pending share }%DIFDELCMD < \HPendingPfRange{}%%%
+\DIFdel{). With no delay (exploratory) phase-fair still brought the identity form to }%DIFDELCMD < \HZeroDistinctPfFour{} %%%
+\DIFdel{and }%DIFDELCMD < \HZeroDistinctPfSixteen{} %%%
+\DIFdel{but $q$ stayed above $k$, }%DIFDELCMD < \HZeroQPfFour{} %%%
+\DIFdel{and }%DIFDELCMD < \HZeroQPfSixteen{}%%%
+\DIFdel{, so the $r=16$, $d=0$ excess of Section~\ref{sec:admission} is not stealing.
+}\DIFdelend \DIFaddbegin \begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_cl_memhold.pdf}
+\caption{\DIFaddFL{Campaign F (Linux, Snapshot, sixteen closed readers, WAL sync off, artificial commit hold): reads against free share at a fixed paced write rate, every wait trial, log axes. Dashed lines have slope one. On never-read (shadow) keys capacity at 732 writes/s was 2.8\% lower than at 183 writes/s, within the equivalence margin; on read keys it was higher at 732 writes/s, where more reads were served from memory.}}
+\label{fig:clmemhold}
+\end{figure}
+\DIFaddend 
+
+\DIFdelbegin %DIFDELCMD < \section{Supporting Result: The Writer's Hold and Memory Hits}
+%DIFDELCMD < %%%
+\DIFdelend \DIFaddbegin \section{Supporting Result: The Writer's Hold and Key Overlap}
+\DIFaddend \label{sec:writer}
+Hold share is the share of the window spent in a commit's first exclusive hold (validation, WAL write, WAL sync, and apply), and free share is one minus hold share. \DIFdelbegin \DIFdel{Both replacements take }\texttt{\DIFdel{Mu.RLock}} %DIFAUXCMD
+\DIFdel{to search memory, so the writer's hold blocks their readers too. The natural prediction , }\DIFdelend \DIFaddbegin \DIFadd{A prediction }\DIFaddend pre-specified twice, \DIFdelbegin \DIFdel{was }\DIFdelend that reads scale with free share across write rates \DIFdelbegin \DIFdel{, a }\DIFdelend \DIFaddbegin \DIFadd{(}\DIFaddend log-log slope in \FollowSlopeBand{}\DIFdelbegin \DIFdel{. It }\DIFdelend \DIFaddbegin \DIFadd{), }\DIFaddend failed both times. On Windows the slopes were \FollowSlopeL{} for Lease and \FollowSlopeS{} for Snapshot (H-F1, \FollowCI{}\% CIs)\DIFdelbegin \DIFdel{. We }\DIFdelend \DIFaddbegin \DIFadd{, and we }\DIFaddend proposed, without testing, that memory hits make reads cheaper as write rate rises\DIFdelbegin \DIFdel{, because writes to read keys stay in the memtable: the share of reads served from memory rose from about }%DIFDELCMD < \MemShareAboutLow{} %%%
+\DIFdel{to about }%DIFDELCMD < \MemShareAboutHigh{}%%%
+\DIFdelend . On Linux the slope \DIFdelbegin \DIFdel{test }\DIFdelend (H-M1) \DIFdelbegin \DIFdel{failed again, }\DIFdelend \DIFaddbegin \DIFadd{was }\DIFaddend \ClMemSlope{} \DIFaddbegin \DIFadd{(90\% CI }\DIFaddend \ClMemSlopeCI{}\DIFaddbegin \DIFadd{)}\DIFaddend , because the fast NVMe fsync kept hold share small: per round, log free share spanned only \ClMemLogFreeSpan{} across the four rates.
+
+Campaign F separated write rate from free share \DIFdelbegin \DIFdel{. An experiment-only delay}\DIFdelend \DIFaddbegin \DIFadd{for Snapshot with sixteen closed readers and no injected delay. A paced writer committed at a fixed 183 or 732 writes/s with WAL sync off, and an artificial wait }\DIFaddend inside the commit's exclusive hold \DIFdelbegin \DIFdel{, with WAL sync off, }\DIFdelend added \FAddedShares{} of the write period to the \DIFdelbegin \DIFdel{writer's holdat a fixed rate of 183 or 732 writes/s, on read keys }\DIFdelend \DIFaddbegin \DIFadd{hold, on keys the readers read }\DIFaddend (same) \DIFdelbegin \DIFdel{and on never-read keys }\DIFdelend \DIFaddbegin \DIFadd{or never read }\DIFaddend (shadow). Log free share then spanned \FLogFreeSpan{} per round\DIFdelbegin \DIFdel{. All pre-specified predictions held(Fig.~\ref{fig:clmemhold})}\DIFdelend \DIFaddbegin \DIFadd{, and the manipulation check held (H-X: hold share rose by }\FAddedHold{}\DIFadd{; no measured flushes). All predictions held}\DIFaddend . At a fixed rate the slope of log reads on log free share was \FSlopeRange{}, \DIFdelbegin \DIFdel{with }\DIFdelend every 90\% CI \DIFdelbegin \DIFdel{inside }\DIFdelend \DIFaddbegin \DIFadd{within }\DIFaddend \FSlopeCILow--\FSlopeCIHigh{} (H-F1\DIFaddbegin \DIFadd{; Fig.~\ref{fig:clmemhold}}\DIFaddend ). With \DIFdelbegin \DIFdel{free share accounted for, }\DIFdelend capacity $C=R/\text{free}$ \DIFdelbegin \DIFdel{did not change with write rate on never-read keys , $C_{732}/C_{183}=\FRateShadow$ }\DIFdelend \DIFaddbegin \DIFadd{estimated from the wait cells, $C_{732}/C_{183}$ on shadow keys was }\FRateShadow{} \DIFadd{(90\% CI }\DIFaddend \FRateShadowCI{}\DIFdelbegin \DIFdel{, equivalent }\DIFdelend \DIFaddbegin \DIFadd{), }\FRateShadowPct\DIFadd{\% lower and within the equivalence margin }\DIFaddend (H-F2)\DIFdelbegin \DIFdel{, but rose }\DIFdelend \DIFaddbegin \DIFadd{. On read keys it was }\DIFaddend \FRateSame{} \DIFdelbegin \DIFdel{times on read keys ; }\DIFdelend \DIFaddbegin \DIFadd{(90\% CI }\FRateSameCI{}\DIFadd{), and }\DIFaddend the ratio of the two \DIFdelbegin \DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{changes was }\DIFaddend \FInteraction{} \DIFaddbegin \DIFadd{(90\% CI }\DIFaddend \FInteractionCI{}\DIFdelbegin \DIFdel{, exceeds one (}\DIFdelend \DIFaddbegin \DIFadd{; }\DIFaddend H-F3). The \DIFdelbegin \DIFdel{memory share }\DIFdelend \DIFaddbegin \DIFadd{share of reads served from memory }\DIFaddend rose from \FMemShareLow{} to \FMemShareHigh{}\DIFdelbegin \DIFdel{. If a memory-served read }\DIFdelend \DIFaddbegin \DIFadd{; if such reads }\DIFaddend cost nothing and every other read cost the same, \DIFdelbegin \DIFdel{capacity would rise }\DIFdelend \DIFaddbegin \DIFadd{the change within read keys could be }\DIFaddend at most $(1-\FMemShareLow)/(1-\FMemShareHigh)=\FMemBound$\DIFdelbegin \DIFdel{times; the measured }%DIFDELCMD < \FInteraction{} %%%
+\DIFdel{is just below that arithmetic }\DIFdelend \DIFaddbegin \DIFadd{; the observed }\FRateSame{} \DIFadd{is below this descriptive }\DIFaddend bound, consistent with \DIFdelbegin \DIFdel{memory reads being far cheaper than SSTable-path reads . This replaces the earlier untested explanation with a controlled result. Finally, with WAL sync on, reads matched the capacity estimated from the delay cells times free share in all four combinations, ratios }\DIFdelend \DIFaddbegin \DIFadd{much cheaper memory reads but not a measurement of their cost. With WAL synchronization enabled, observed reads were }\DIFaddend \FQRange{} \DIFaddbegin \DIFadd{times the free-share prediction }\DIFaddend (H-F4)\DIFdelbegin \DIFdel{: a sync costs reads through the time it holds the lock. }%DIFDELCMD < \begin{figure}[t]
+%DIFDELCMD < \centering\includegraphics[width=\columnwidth]{fig_cl_memhold.pdf}
+%DIFDELCMD < %%%
+%DIFDELCMD < \caption{%
+{%DIFAUXCMD
+\DIFdelFL{Campaign F (Linux, Snapshot): reads against free share at a fixed write rate, every delay trial, log axes. Dashed lines have slope one. On never-read (shadow) keys capacity is the same at both rates; on read keys it is higher at 732 writes/s, where more reads are served from memory.}}
+%DIFAUXCMD
+%DIFDELCMD < \label{fig:clmemhold}
+%DIFDELCMD < \end{figure}
+%DIFDELCMD < 
+
+%DIFDELCMD < \textit{Lease versus Snapshot.} %%%
+\DIFdel{The two replacements matched on throughput in every Windows Mixed, Publication and compaction cell under the margin, and separated only under read-only load at high table counts, where Lease read about 34\% fewer reads than Snapshot at 256 tables and sixteen readers; publication waits were not established as equivalent. Details are in the extended report.
+}%DIFDELCMD < 
+
+%DIFDELCMD < \section{Limitations and Negative Results}
+%DIFDELCMD < \label{sec:limits}
+%DIFDELCMD < \textit{Unresolved findings.} %%%
+\DIFdel{(1) The renewal $q$ model failed for Lease in campaigns A, D and E (Section~\ref{sec:admission}); we offer no validated Lease model. Campaign H makes reader stealing an unlikely primary cause: the phase-fair lock removed nearly all Lease repeats (repeat share }%DIFDELCMD < \HLeaseRepeatPfRange{}%%%
+\DIFdel{, against }%DIFDELCMD < \HLeaseRepeatGoRange{} %%%
+\DIFdel{under Go's lock) yet left Lease $q$ almost unchanged at four readers (}%DIFDELCMD < \HLeaseQGoFourTwenty{} %%%
+\DIFdel{against }%DIFDELCMD < \HLeaseQPfFourTwenty{} %%%
+\DIFdel{at 20~$\mu$s) and raised it at sixteen (}%DIFDELCMD < \HLeaseQGoSixteenTwenty{} %%%
+\DIFdel{to }%DIFDELCMD < \HLeaseQPfSixteenTwenty{}%%%
+\DIFdel{). (2) $q$ above $k$ at sixteen readers with zero delay on Linux remains unexplained; it is not stealing, and free-period re-entry, which the protocol named as the rival, has not been tested. (3) Full tracing raised throughput, beyond the margin for Lease at sixteen readers (up to }%DIFDELCMD < \ClTracedLeaseMax{} %%%
+\DIFdel{times; CoarseLock }%DIFDELCMD < \ClTracedCoarseRange{}%%%
+\DIFdel{; H-CB1, }%DIFDELCMD < \ClRecordingEquivalent{}%%%
+\DIFdel{/}%DIFDELCMD < \ClRecordingPlanned{} %%%
+\DIFdel{equivalent). Phase statistics alone were neutral (}%DIFDELCMD < \ClStatsRatioRange{}%%%
+\DIFdel{) and A, D and E use only those, but traced Lease throughput is not representative. (4) WAL synchronization effects beyond its exclusive hold are not identified: on the NVMe host the sync hold share was only }\DIFdelend \DIFaddbegin \DIFadd{. Synchronization occupied only }\DIFaddend \FSyncHoldRange{} \DIFdelbegin \DIFdel{, so the rival ``a sync costs reads nothing'' was also equivalent }\DIFdelend \DIFaddbegin \DIFadd{of the measurement interval on this host. The data also met the reported margin for a model with no synchronization penalty }\DIFaddend (ratios \FRivalRange{}\DIFdelbegin \DIFdel{, raw }\DIFdelend \DIFaddbegin \DIFadd{; unadjusted }\DIFaddend TOST $p\le\FRivalPMax$\DIFdelbegin \DIFdel{), and F cannot separate the two}\DIFdelend \DIFaddbegin \DIFadd{, no Holm family), so the experiment could not isolate an additional synchronization effect}\DIFaddend .
+
+
+
+\DIFdelbegin %DIFDELCMD < \textit{Scope and validity.} %%%
+\DIFdel{Injected delay sets read cost rather than reproducing a device, except in E. The small dataset was likely page-cache resident}\DIFdelend \DIFaddbegin \section{Scope and Validity}
+\label{sec:limits}
+\DIFadd{We evaluated one Go LSM engine on a Windows laptop and a Linux server, with up to eight writers on Linux. The admission model applies to saturated CoarseLock workloads with one or two exclusive acquisitions per commit. Most experiments used injected delays on a small dataset likely to fit in the page cache; Campaign E separately tested direct NVMe reads}\DIFaddend . On Windows, the \DIFdelbegin \DIFdel{switch from spin to sleep between 200~$\mu$s and 2~ms coincides with the CoarseLock read }\DIFdelend \DIFaddbegin \DIFadd{change from spinning to sleeping coincided with the read-throughput }\DIFaddend crossover, and sixteen readers \DIFdelbegin \DIFdel{ran on }\DIFdelend \DIFaddbegin \DIFadd{shared }\DIFaddend twelve logical CPUs. \DIFdelbegin \DIFdel{Completion tails are censored when write ticks go unissued. The intervention flag and the commit hold delay are experiment-only. The equivalence margin is the author's judgment, and Holm adjustment applies within declared families. Hypotheses arose from earlier outcomes, H and F were motivated by inspecting session-one traces, and there is a sole experimenter. Linux campaigns logged three deviations, including a file copy that overlapped part of A and D; dropping the overlapping units changed no verdict. Results come from one engine, at most eight writers, and the coupling law describes these locks; the implementations do not reproduce LevelDB, RocksDB, or Pebble}\DIFdelend \DIFaddbegin \DIFadd{These experiments leave the effects of delay implementation and scheduling on that crossover unresolved}\DIFaddend .
+
+\section{Conclusion}
+\label{sec:conclusion}
+Holding a read lock across an LSM lookup costs the writer: \DIFaddbegin \DIFadd{on Windows, }\DIFaddend below capacity as median write response \DIFdelbegin \DIFdel{, }\DIFdelend \DIFaddbegin \DIFadd{and }\DIFaddend with a saturated writer as lost writes. \DIFaddbegin \DIFadd{Under writer saturation, }\DIFaddend CoarseLock's reads \DIFdelbegin \DIFdel{follow admission coupling, $R\simeq k\,r\,W$: }\DIFdelend \DIFaddbegin \DIFadd{per reader per commit were approximately the number of exclusive acquisitions per commit, and }\DIFaddend removing a redundant \DIFdelbegin \DIFdel{exclusive acquisition halved reads per reader per commit, as predicted, on two hosts, up to eight writers and real NVMe reads. That law }\DIFdelend \DIFaddbegin \DIFadd{acquisition approximately halved them on both hosts. The relation }\DIFaddend is aggregate. Go's \texttt{RWMutex} \DIFdelbegin \DIFdel{lets }\DIFdelend \DIFaddbegin \DIFadd{and a phase-fair lock admitted similar reads per reader per window, but under Go's lock }\DIFaddend a reader that \DIFdelbegin \DIFdel{finishes }\DIFdelend \DIFaddbegin \DIFadd{finished }\DIFaddend a cheap read \DIFaddbegin \DIFadd{could }\DIFaddend be admitted twice \DIFdelbegin \DIFdel{in one window while another reader waits a whole window; a }\DIFdelend \DIFaddbegin \DIFadd{while another read nothing, and the }\DIFaddend phase-fair lock \DIFdelbegin \DIFdel{gives every queued reader one read per window at nearly the same aggregate rate, for }\DIFdelend \DIFaddbegin \DIFadd{gave near-complete participation in the tested windows at }\DIFaddend a throughput cost where reads \DIFdelbegin \DIFdel{are cheap. At a fixed write rate reads scale with the writer's free share, and memory hits explain the rest. For engines }\DIFdelend \DIFaddbegin \DIFadd{were cheap. Engines }\DIFaddend like this one \DIFdelbegin \DIFdel{: }\DIFdelend \DIFaddbegin \DIFadd{should }\DIFaddend count exclusive acquisitions per commit\DIFdelbegin \DIFdel{; do not read a saturated-writer read gain as an argument against removing one; }\DIFdelend \DIFaddbegin \DIFadd{, }\DIFaddend compare designs at the intended write rate\DIFdelbegin \DIFdel{; }\DIFdelend \DIFaddbegin \DIFadd{, and }\DIFaddend measure the writer's hold\DIFdelbegin \DIFdel{share; and if per-reader progress matters, check participation, not only throughput, under the lock's admission policy}\DIFdelend \DIFaddbegin \DIFadd{. Counting reads per acquisition is not enough, because a correct count can conceal uneven reader participation}\DIFaddend .
+
+
+\section*{Acknowledgment}
+\ifanonymous\else The author thanks Ms. Shruti Chandra for her valuable suggestions and support throughout this research. \fi
+Anthropic's Claude and OpenAI's Codex were used to assist with engineering, analysis scripts and drafting of text. The author reviewed the results and is responsible for the content.
+\section*{Artifact Availability}
+\ifanonymous
+Code, frozen protocols, raw campaign records, analysis scripts and the extended report are provided as an anonymized artifact.
+\else
+The \DIFaddbegin \DIFadd{public }\DIFaddend repository is \url{https://github.com/itsramhere/selfdbms}\DIFdelbegin \DIFdel{; the Linux campaigns are }\DIFdelend \DIFaddbegin \DIFadd{. The Linux records and frozen analyses are fixed at commits }\texttt{\DIFadd{b2be586}} \DIFadd{(A--E) and }\texttt{\DIFadd{11fdceb}} \DIFadd{(H, F) }\DIFaddend on branch \texttt{research/x-cloudlab-4p3vrk}\DIFdelbegin \DIFdel{. Evidence is indexed by }%DIFDELCMD < \path{paper/CLAIM_EVIDENCE_MAP_X.md}%%%
+\DIFdel{, and }%DIFDELCMD < \path{paper/REPRODUCIBILITY_APPENDIX.md} %%%
+\DIFdel{gives the commands. The extended report }\DIFdelend , \DIFaddbegin \DIFadd{which also holds the extended report (}\DIFaddend \path{paper_extended.pdf}\DIFdelbegin \DIFdel{, gives the full cells, protocols, deviations and execution history}\DIFdelend \DIFaddbegin \DIFadd{), the claim-to-evidence map (}\path{paper/CLAIM_EVIDENCE_MAP_X.md}\DIFadd{) and the reproduction commands (}\path{paper/REPRODUCIBILITY_APPENDIX.md}\DIFadd{)}\DIFaddend .
+\fi
+
+\begin{thebibliography}{40}
+\bibitem{oneil1996lsm} P. O'Neil, E. Cheng, D. Gawlick, and E. O'Neil, ``The log-structured merge-tree (LSM-tree),'' \emph{Acta Informatica}, vol. 33, no. 4, pp. 351--385, 1996.
+\bibitem{luo2020} C. Luo and M. J. Carey, ``LSM-based storage techniques: a survey,'' \emph{The VLDB Journal}, vol. 29, no. 1, pp. 393--418, 2020.
+\bibitem{leveldb} S. Ghemawat and J. Dean, ``LevelDB.'' [Online]. Available: \url{https://github.com/google/leveldb}
+\bibitem{rocksdb} Meta Platforms, ``RocksDB.'' [Online]. Available: \url{https://github.com/facebook/rocksdb}
+\bibitem{pebble} Cockroach Labs, ``Pebble.'' [Online]. Available: \url{https://github.com/cockroachdb/pebble}
+\bibitem{goRWMutex} The Go Authors, ``sync package: RWMutex.'' [Online]. Available: \url{https://pkg.go.dev/sync#RWMutex}
+\bibitem{goRWMutexSrc} The Go Authors, ``src/sync/rwmutex.go,'' Go 1.26.3. [Online]. Available: \url{https://github.com/golang/go/blob/go1.26.3/src/sync/rwmutex.go}
+\DIFaddbegin \bibitem{goSemaSrc} \DIFadd{The Go Authors, ``src/runtime/sema.go,'' Go 1.26.3. }[\DIFadd{Online}]\DIFadd{. Available: }\url{https://github.com/golang/go/blob/go1.26.3/src/runtime/sema.go}
+\DIFaddend \bibitem{courtois1971} P. J. Courtois, F. Heymans, and D. L. Parnas, ``Concurrent control with `readers' and `writers','' \emph{Commun. ACM}, vol. 14, no. 10, pp. 667--668, 1971.
+\bibitem{mellor1991} J. M. Mellor-Crummey and M. L. Scott, ``Scalable reader-writer synchronization for shared-memory multiprocessors,'' in \emph{Proc. PPoPP}, 1991, pp. 106--113.
+\bibitem{hsieh1992} W. C. Hsieh and W. E. Weihl, ``Scalable reader-writer locks for parallel systems,'' in \emph{Proc. 6th Int. Parallel Processing Symp. (IPPS)}, 1992, pp. 656--659.
+\bibitem{krieger1993} O. Krieger, M. Stumm, R. Unrau, and J. Hanna, ``A fair fast scalable reader-writer lock,'' in \emph{Proc. ICPP}, vol. 2, 1993, pp. 201--204.
+\bibitem{hoshino2025} T. Hoshino and K. Taura, ``Fairer and more scalable reader-writer locks by optimizing queue management,'' in \emph{Proc. PPoPP}, 2025, pp. 115--127.
+\bibitem{brandenburg2009} B. B. Brandenburg and J. H. Anderson, ``Reader-writer synchronization for shared-memory multiprocessor real-time systems,'' in \emph{Proc. ECRTS}, 2009, pp. 184--193.
+\bibitem{brandenburg2010} B. B. Brandenburg and J. H. Anderson, ``Spin-based reader-writer synchronization for multiprocessor real-time systems,'' \emph{Real-Time Systems}, vol. 46, no. 1, pp. 25--87, 2010.
+\bibitem{calciu2013} I. Calciu, D. Dice, Y. Lev, V. Luchangco, V. J. Marathe, and N. Shavit, ``NUMA-aware reader-writer locks,'' in \emph{Proc. PPoPP}, 2013, pp. 157--166.
+\bibitem{liu2014} R. Liu, H. Zhang, and H. Chen, ``Scalable read-mostly synchronization using passive reader-writer locks,'' in \emph{Proc. USENIX ATC}, 2014, pp. 219--230.
+\bibitem{bravo2019} D. Dice and A. Kogan, ``BRAVO: Biased locking for reader-writer locks,'' in \emph{Proc. USENIX ATC}, 2019, pp. 315--328.
+\bibitem{dice2017} D. Dice, ``Malthusian locks,'' in \emph{Proc. EuroSys}, 2017, pp. 314--327.
+\bibitem{michael2004} M. M. Michael, ``Hazard pointers: Safe memory reclamation for lock-free objects,'' \emph{IEEE Trans. Parallel Distrib. Syst.}, vol. 15, no. 6, pp. 491--504, 2004.
+\bibitem{hart2007} T. E. Hart, P. E. McKenney, A. D. Brown, and J. Walpole, ``Performance of memory reclamation for lockless synchronization,'' \emph{J. Parallel Distrib. Comput.}, vol. 67, no. 12, pp. 1270--1285, 2007.
+\bibitem{golan2015} G. Golan-Gueta, E. Bortnikov, E. Hillel, and I. Keidar, ``Scaling concurrent log-structured data stores,'' in \emph{Proc. EuroSys}, 2015, Art. 32.
+\bibitem{flodb2017} O. Balmau, R. Guerraoui, V. Trigonakis, and I. Zablotchi, ``FloDB: Unlocking memory in persistent key-value stores,'' in \emph{Proc. EuroSys}, 2017, pp. 80--94.
+\bibitem{raju2017} P. Raju, R. Kadekodi, V. Chidambaram, and I. Abraham, ``PebblesDB: Building key-value stores using fragmented log-structured merge trees,'' in \emph{Proc. SOSP}, 2017, pp. 497--514.
+\bibitem{lepers2019} B. Lepers, O. Balmau, K. Gupta, and W. Zwaenepoel, ``KVell: The design and implementation of a fast persistent key-value store,'' in \emph{Proc. SOSP}, 2019, pp. 447--461.
+\bibitem{balmau2019} O. Balmau, F. Dinu, W. Zwaenepoel, K. Gupta, R. Chandhiramoorthi, and D. Didona, ``SILK: Preventing latency spikes in log-structured merge key-value stores,'' in \emph{Proc. USENIX ATC}, 2019, pp. 753--766.
+\bibitem{luo2019} C. Luo and M. J. Carey, ``On performance stability in LSM-based storage systems,'' \emph{Proc. VLDB Endow.}, vol. 13, no. 4, pp. 449--462, 2019.
+\bibitem{dong2021} S. Dong, A. Kryczka, Y. Jin, and M. Stumm, ``RocksDB: Evolution of development priorities in a key-value store serving large-scale applications,'' \emph{ACM Trans. Storage}, vol. 17, no. 4, Art. 26, 2021.
+\bibitem{dewitt1984} D. J. DeWitt, R. H. Katz, F. Olken, L. D. Shapiro, M. R. Stonebraker, and D. A. Wood, ``Implementation techniques for main memory database systems,'' in \emph{Proc. ACM SIGMOD}, 1984, pp. 1--8.
+\bibitem{aether2010} R. Johnson, I. Pandis, R. Stoica, M. Athanassoulis, and A. Ailamaki, ``Aether: A scalable approach to logging,'' \emph{Proc. VLDB Endow.}, vol. 3, no. 1--2, pp. 681--692, 2010.
+\bibitem{pugh1990} W. Pugh, ``Skip lists: A probabilistic alternative to balanced trees,'' \emph{Commun. ACM}, vol. 33, no. 6, pp. 668--676, 1990.
+\bibitem{page1963} E. B. Page, ``Ordered hypotheses for multiple treatments: A significance test for linear ranks,'' \emph{J. Amer. Statist. Assoc.}, vol. 58, no. 301, pp. 216--230, 1963.
+\bibitem{schuirmann1987} D. J. Schuirmann, ``A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability,'' \emph{J. Pharmacokinet. Biopharm.}, vol. 15, no. 6, pp. 657--680, 1987.
+\bibitem{holm1979} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Statist.}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{lakens2017} D. Lakens, ``Equivalence tests: A practical primer for t tests, correlations, and meta-analyses,'' \emph{Soc. Psychol. Personal. Sci.}, vol. 8, no. 4, pp. 355--362, 2017.
+\ifanonymous
+\bibitem{extended} Anonymous, ``Extended report,'' provided with the anonymized artifact.
+\else
+\bibitem{extended} V V Ramarathinam Iyer, ``Lock admission coupling in an LSM commit path: A controlled study (extended report),'' 2026. [Online]. Available: \path{paper_extended.pdf} in the artifact repository, \url{https://github.com/itsramhere/selfdbms}
+\fi
+\end{thebibliography}
+\end{document}

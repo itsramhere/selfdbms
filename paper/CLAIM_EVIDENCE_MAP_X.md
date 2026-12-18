@@ -555,3 +555,21 @@ name their hypothesis; exploratory ones are labelled in the text.
 | L24 | Outcome tables (extended Appendix D) | `TblLinuxOutcomeRows`, `TblIdentOutcomeRows`, `TblMemholdOutcomeRows` | S1/S2 family `supported_settings`, `planned`, `verdict` |
 | L25 | Mechanism wording: Go's Unlock returns semaphore counts without handoff | — | Go 1.26.3 `src/sync/rwmutex.go` (`runtime_Semrelease(&rw.readerSem, false, 0)` in `Unlock`); the instrumentation records lock enter/acquire/release only, so the stealing step is inferred, as the paper says |
 | L26 | Windows claims reused unchanged | existing macros | rows above this section |
+
+### Review revision (Scope and Validity): added or changed claims
+
+| ID | Claim | Macro(s) | Evidence |
+|---|---|---|---|
+| L27 | Measured k: 2 in every k=2 trial; at most 1.0011 at k=1 (A, D, E) | `ClKInlineMax` | S1 `trials[*].k` for arm A |
+| L28 | In H, q/k and traced Count differ by at most 0.0003 per cell | `HDecompMaxGap` | S2 `trials[*].{q,k,a_count}`, CoarseLock cells |
+| L29 | Exception 6.9% above k; k=1 at r=16, d=0 passed (1.024); renewal error -6.4% there | `ClQFailPct`, `ClQInlineAtFail`, `ClModelStepErrAtFail` | S1 `H_CA1.settings`, `H_CA4.settings.CA_r16_d0000_second_A.predictors.step.mean_error` |
+| L30 | Band bounds [1.90, 2.10] and [0.95, 1.05] | `ClBandTwo`, `ClBandOne` | S1 band `bounds` (asserted) |
+| L31 | Ratio-of-ratios values with 95% CIs, numerator k=1 (inline), denominator k=2 (second) | `ClGain*CI` | S1 `H_CA2.settings[*].{geometric_mean_ratio,t_ci,numerator,denominator,level}` |
+| L32 | H-I3 paired differences with 95% CIs over fifteen rounds | `HDistinctGainCIs` | S2 `H_I3.settings[*].{mean,t_ci,level,n}` |
+| L33 | Tracing raised Lease throughput up to 15.3% | `ClTracedLeaseMaxPct` | S1 `cltrace.json` `H_CB1` traced Lease ratios |
+| L34 | r=16, d=0, Go: 0.744 repeats per slot vs 0.717 per read | `HZeroRepeatPerSlotGoSixteen`, `HZeroRepeatShareGoSixteen` | S2 `cells_descriptive.CI_r16_d0000_go_A` |
+| L35 | F: shadow 2.8% lower; same-key change 1.254 with 90% CI | `FRateShadowPct`, `FRateSameCI` | S2 `H_F2`, `rate_effect_context.same.{t_ci,level}` |
+| L36 | Distinct under Go 0.72--0.83 (two decimals) | `HDistinctGoRangeTwo` | S2 `cells_descriptive[*_go_A].a_distinct.mean` |
+
+The independent recomputation of every abstract, Table III--V and conclusion number is in
+`paper/revision/HANDOFF.md`.
