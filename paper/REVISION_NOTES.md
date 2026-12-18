@@ -897,3 +897,48 @@ Both requested verification commands pass; the numerical checker flags nothing. 
 - Proofreading: added the comma before H-P4; changed favoured to favored and analyse to analyze; clarified the eight Mixed and three Churn cells and the reference to those eight Mixed cells.
 - Proofreading: changed short lookups to short injected delays, this Lease to this implementation, and another to another trial; updated the evidence-map quote and retracted-phrase check.
 - Main-paper space cuts: removed the free-share scaling sentence from Threats to Validity and the repository-identifiers clause from Artifact Availability; marked FU15 as extended report only.
+
+## IEEE revision: Linux campaigns, three contributions, CoarseLock-scoped model
+
+Author instructions (2026-12-18): scope the q model to CoarseLock; organize around three primary
+contributions (cost of holding the read lock by load regime; admission coupling in the CoarseLock
+commit path; admission policy and individual reader participation) with the memtable work as
+supporting; integrate campaigns H and F; keep unresolved findings as limitations; prepare for IEEE
+submission.
+
+Changes:
+
+- `paper.tex` rewritten around the three contributions. New: model assumptions (saturated writer,
+  read lock spanning the read with a reader cycle shorter than a window, writer-preferring batch
+  admission), applicability and four failure boundaries; cross-host coupling table; Section VII on
+  admission policy with a measured trace excerpt (Fig. 3), a Go/phase-fair comparison table, the
+  causal-certainty paragraph (the policy change is an intervention; the semaphore step is inferred,
+  not observed), and the throughput cost; Section VIII replaces the untested memtable explanation
+  with campaign F, keeping both failed slope predictions; Section IX lists the unresolved findings.
+  Fig. 1's caption now says one read per reader per acquisition on average. The confirmatory and
+  exploratory status of each result is stated in the text and in Table III.
+- Moved to the extended report only: the settled table, read-gain table, intervention figure,
+  table-count figure, follow-up figure, the sentinel and trial-spacing detail, and the Lease/Snapshot
+  section (one paragraph remains). The campaigns table and the predictions table now cover both hosts.
+- Related work adds fair and phase-fair reader-writer locks, queue fairness, Malthusian locks, Go's
+  `rwmutex.go`, PebblesDB and KVell; every new reference was checked against Crossref.
+- `paper_extended.tex`: new abstract and contributions, corrected Fig. 1 caption, new Section VIII
+  (`paper/extended_linux.tex`) with all Linux results, and Appendix D (`paper/appendix_linux.tex`) with
+  every Linux family, the deviations and known defects; "what we did not test", threats and the
+  X-memtable history in Appendix C updated.
+- Double-blind switch `\anonymoustrue` in both manuscripts; `paper/ANONYMIZATION.md` lists what the
+  switch does not cover (artifact, git history, raw paths). The main paper now carries the same
+  AI-assistance disclosure as the extended report, shown in both blind and named builds.
+- `x_cloudlab_paper_outputs.py` (with tests) writes `paper/generated/cloudlab.tex` and the figures
+  `fig_cl_timeline`, `fig_cl_identity`, `fig_cl_memhold` from committed analysis outputs and a
+  committed trace excerpt (`X_CLOUDLAB2/analysis/timeline/`); it asserts every verdict the text states.
+- `check_revision_numbers.py`: covers the two new input files; the `\ifwithlinux` placeholder rule is
+  replaced by a requirement that paper.tex load the generated CloudLab macros; registry adds the
+  commands now used.
+
+Verification: two generator runs give identical bytes; its three tests pass; `--verify` passes every
+check except the follow-up and main-paper provenance checks, which fail identically at the previous
+commit because `X_READCOST/analysis_followup/x_followup_results.json` is not on this branch; no
+numerical token in any manuscript is absent from the baseline or generated macros. Both documents
+compile with pdflatex (paper 8 pages, extended report 30 pages) with no undefined references; the
+blind builds contain no author, institution, acknowledged person, e-mail or repository owner name.

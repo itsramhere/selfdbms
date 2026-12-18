@@ -1,10 +1,13 @@
 \documentclass[conference]{IEEEtran}
-\newif\ifwithlinux\withlinuxfalse
+% Double-blind toggle: \anonymoustrue hides the author block, acknowledgment,
+% repository URL and branch names. See paper/ANONYMIZATION.md for what else to check.
+\newif\ifanonymous\anonymousfalse
 \IEEEoverridecommandlockouts
 \usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{multirow}
 \usepackage{url}
 \usepackage{tikz}
 \graphicspath{{paper/figures/x_readcost/}}
@@ -18,32 +21,36 @@
 \input{paper/generated/followup}
 \input{paper/generated/mainpaper}
 \input{paper/generated/reanalysis}
+\input{paper/generated/cloudlab}
 \begin{document}
 \raggedbottom
 \title{Lock Admission Coupling in an LSM Commit Path: A Controlled Study}
+\ifanonymous
+\author{\IEEEauthorblockN{Anonymous author(s)}\IEEEauthorblockA{Submission under double-blind review}}
+\else
 \author{\IEEEauthorblockN{V V Ramarathinam Iyer}
 \IEEEauthorblockA{\textit{Department of Database Systems, School of Computer Science and Engineering} \\
 \textit{Vellore Institute of Technology}, Vellore, Tamil Nadu, India \\
 Email: ram.iyer200722@gmail.com}
 }
+\fi
 \maketitle
 \begin{abstract}
-We ask what holding a read lock across an LSM lookup costs the writer, and how much of the lock's effect on reads comes from the way it admits readers and writers. In \FollowCampaignWord{} campaigns whose protocols were pre-specified and frozen by commit hash, we compare a coarse read lock, per-table leases, and immutable reader sets in one Go LSM engine, with injected delay controlling read cost across write load, compaction, and table count. Below capacity, the coarse lock's write throughput matched while its median write response rose up to 2.66 times; with a saturated writer it completed up to 69\% fewer writes, and once an experiment-only flag removed a redundant second exclusive acquisition from the commit path, its read advantage at delays up to 20~$\mu$s was no longer detectable. Results come from one engine on one Windows host, at most one writer, injected delay, and WAL fsync under the exclusive lock, and the removal was tested with five pairs per cell.
+An LSM engine that holds its manager read lock across a lookup makes the writer's exclusive acquisitions wait for SSTable I/O. We measure what that costs and why reads respond as they do, comparing a coarse read lock (CoarseLock), per-table leases, and immutable reader sets in one Go engine, with injected delay setting read cost, in campaigns whose protocols were frozen before any trial: \FollowTotalTrials{} trials on a Windows laptop and \ClTrialsTotal{} on a Linux server. Below writer capacity, CoarseLock matched write throughput but raised median write response up to 2.66 times; with a saturated writer it completed up to 69\% fewer writes. Its reads followed admission coupling: each exclusive acquisition admits about one read per reader, so reads were $k\,r\,W$ for $k$ acquisitions per commit, $r$ readers and write rate $W$. Removing a redundant second acquisition halved reads per reader per commit, as predicted, on both hosts and with up to eight writers and real NVMe reads. The rule holds in aggregate, not per reader: under Go's reader-writer mutex only \HDistinctGoRangeTwo{} of reader-window slots held a distinct reader, and a phase-fair lock raised that to 0.997--0.999 at nearly the same aggregate rate. A supporting experiment shows that reads scale with the time the writer leaves the lock free and that memory hits explain the rest. The coupling model fails for leases and is scoped to CoarseLock.
 \end{abstract}
 \begin{IEEEkeywords}
-LSM tree, reader-writer lock, descriptor leasing, immutable snapshots, controlled experiment.
+LSM tree, reader-writer lock, admission policy, phase-fair lock, controlled experiment.
 \end{IEEEkeywords}
 
 \section{Introduction}
 \label{sec:introduction}
-An LSM engine buffers updates in memory and writes sorted runs to disk~\cite{oneil1996lsm,luo2020}. Readers need stable file references while flushes and compactions replace those runs. Holding the manager's read lock across a lookup gives that protection, but exclusive acquisitions then wait for the lookup, including file I/O. Production engines instead retain references after releasing a short coordination lock~\cite{leveldb,rocksdb,pebble}. We ask what the coarse lock costs and how much of its effect on reads comes from the way it admits readers and writers.
+An LSM engine buffers updates in memory and writes sorted runs to disk~\cite{oneil1996lsm,luo2020}. Readers need stable file references while flushes and compactions replace those runs. Holding the manager's read lock across a lookup gives that protection, but every exclusive acquisition then waits for the lookup, including its file I/O. Production engines instead take references under a short coordination lock and release it before reading~\cite{leveldb,rocksdb,pebble}. We ask what the coarse lock costs, and how much of its effect on reads comes from the way the lock admits readers and writers rather than from the I/O it protects.
 
-The admission rule is known. Go's \texttt{RWMutex} makes new readers wait once a writer is pending and releases the queued readers when the writer unlocks~\cite{goRWMutex}. For readers this behaves like a phase-fair reader-writer lock, in which readers and writers alternate in phases and a reader waits for at most one writer phase~\cite{brandenburg2009}. Writer-writer order differs: an internal mutex sets it and not a FIFO queue, a difference that does not arise with one writer. What we study is what this rule does inside an LSM commit path. A saturated writer releases a batch of readers at each exclusive acquisition, so reads become $R\simeq k\,r\,W$ for $k$ exclusive acquisitions per commit, $r$ readers, and write throughput $W$.
+The admission rule matters because a saturated writer turns it into a throughput law. Go's \texttt{RWMutex} makes new readers wait once a writer is pending and releases the queued readers when the writer unlocks~\cite{goRWMutex}. If each exclusive acquisition then admits about one read per reader, reads become $R\simeq k\,r\,W$ for $k$ exclusive acquisitions per commit, $r$ readers and write throughput $W$. In our engine the default commit path takes the exclusive lock twice per commit, once to commit and once for a flush check that is redundant when no flush is due, so $k=2$ (Fig.~\ref{fig:timeline}).
 
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}[x=0.985cm,y=1cm,font=\scriptsize]
-% Four aligned lanes; the right-hand zigzag marks the cut-off next commit.
 \node[anchor=east] at (-0.15,3.8) {CoarseLock writer};
 \node[anchor=east] at (-0.15,2.8) {CoarseLock reader};
 \node[anchor=east] at (-0.15,1.75) {Lease writer};
@@ -58,7 +65,6 @@ The admission rule is known. Go's \texttt{RWMutex} makes new readers wait once a
  \draw (6.45,\y-0.11)--(6.39,\y-0.055)--(6.51,\y)--(6.39,\y+0.055)--(6.45,\y+0.11);
  \node[font=\tiny,anchor=south] at (6.0,\y+0.24) {next commit};
 }
-% CoarseLock's exclusive acquisitions wait until each lock-held reader interval ends.
 \foreach \xa/\xb in {2.55/3.8,4.22/5.55}{
  \filldraw[draw=gray!60,fill=gray!12] (\xa,3.69) rectangle (\xb,3.91);
  \node[font=\tiny,anchor=south] at ({(\xa+\xb)/2},4.04) {wait};
@@ -71,7 +77,6 @@ The admission rule is known. Go's \texttt{RWMutex} makes new readers wait once a
 \draw[line width=1.2pt] (4.22,2.8)--(5.55,2.8);
 \node[font=\tiny,anchor=south] at (4.885,3.04) {read 2};
 \draw[densely dotted,thick] (5.55,2.8)--(6.5,2.8);
-% Lease's short RLock ends before its I/O, which overruns the second Lock.
 \draw[densely dotted,thick] (0,0.7)--(2.55,0.7);
 \node[font=\tiny,anchor=south] at (1.275,0.94) {blocked};
 \draw[line width=1.4pt] (2.55,0.7)--(2.7,0.7);
@@ -83,30 +88,30 @@ The admission rule is known. Go's \texttt{RWMutex} makes new readers wait once a
 \draw[->] (0,0.1)--(6.55,0.1);
 \node[font=\tiny,anchor=north] at (3.275,-0.02) {time (schematic, not to scale)};
 \end{tikzpicture}
-\caption{One commit cycle under CoarseLock and Lease (schematic, not a measured trace). Under CoarseLock each reader completes one read per exclusive acquisition. Under Lease the reader's I/O is outside the lock and can outlast the short second acquisition.}
+\caption{One commit cycle under CoarseLock and Lease with the default two exclusive acquisitions per commit (schematic; a measured trace is Fig.~\ref{fig:cltimeline}). Under CoarseLock the reader's I/O is inside the read lock, and each exclusive acquisition is followed by about one read \emph{per reader on average}; which reader completes a given read depends on the lock's admission policy (Section~\ref{sec:identity}). Under Lease the reader's I/O is outside the lock and can outlast the short second acquisition.}
 \label{fig:timeline}
 \end{figure}
 
-The default commit path has a defect that this rule exposes. After \texttt{Transaction.Commit} releases the exclusive lock, \texttt{checkAndTriggerFlush} acquires it again even when no flush is needed, so $k=2$ and the second acquisition is redundant (Fig.~\ref{fig:timeline}). Reads per reader per commit, $q=R/(rW)$, pointed to it: CoarseLock readers completed 2.002--2.015 (Section~\ref{sec:admission}). We removed the acquisition with an experiment-only flag and measured. Without it, CoarseLock's read advantage at injected delays up to 20~$\mu$s was no longer detectable (CIs included one), and its writes rose with CIs above one at 200~$\mu$s and 2~ms and at sixteen readers with zero delay, with CIs including one elsewhere. Lease's writes showed no detectable change, with CIs including one, and its reads fell. The flag is not the engine default, and each cell has five pairs.
-
-We compare CoarseLock, which retains the manager lock, with per-table leases (Lease) and immutable reader sets (Snapshot). The paper's two main results are:
+We compare CoarseLock with per-table leases (Lease) and immutable reader sets (Snapshot) in one Go LSM engine, with injected delay setting read cost, on a Windows laptop and a Linux server. The paper makes three primary contributions and one supporting one:
 \begin{itemize}
-\item \textbf{What holding the lock costs.} A saturated writer loses throughput as the hold grows; below capacity throughput matches and the cost appears in median write response, up to 2.66 times (Section~\ref{sec:cost}).
-\item \textbf{Admission coupling.} Each exclusive acquisition admits a round of readers, and changing the acquisition count changes reads as predicted (Section~\ref{sec:admission}).
+\item \textbf{The cost of holding the read lock across SSTable I/O, by load regime.} Below writer capacity the cost is median write response, up to 2.66 times, and not throughput; with a saturated writer it is lost writes, up to 69\% (Section~\ref{sec:cost}).
+\item \textbf{Admission coupling in the CoarseLock commit path, established and validated.} Reads per reader per commit equal the exclusive acquisitions per commit; removing the redundant acquisition halves them, as predicted, on two hosts, with up to eight writers and with real NVMe reads. We state the model's assumptions, where it applies and where it fails (Section~\ref{sec:admission}).
+\item \textbf{Admission policy decides who reads, not how many.} Under Go's \texttt{RWMutex} a reader that finishes a block-free read can be admitted twice in one window while another queued reader is not admitted at all; a phase-fair lock gives near-complete individual participation at almost the same aggregate admission rate, at a throughput cost we report (Section~\ref{sec:identity}).
+\item \textbf{Supporting: the writer's hold and memory hits.} At a fixed write rate reads scale with the share of time the writer leaves the lock free, and memory hits explain why capacity rises with write rate on read keys; this replaces an explanation that had failed twice (Section~\ref{sec:writer}).
 \end{itemize}
-Secondary results are that the writer's own hold also limits both replacements (Section~\ref{sec:writer}) and that Lease and Snapshot differ little except under read-only load at high table counts (Section~\ref{sec:replacement}).
+Unresolved findings and negative results are kept in Section~\ref{sec:limits}.
 
-\section{Related Work}
+\section{Background and Related Work}
 \label{sec:related}
-\textit{Lock admission.} A reader-writer lock admits concurrent readers and excludes writers~\cite{courtois1971}, and its admission policy decides who waits. Scalable locks come with reader-preference, writer-preference, and fair variants~\cite{mellor1991}. Phase-fair locks alternate reader and writer phases, so that a reader waits for at most one writer phase~\cite{brandenburg2009}. Reader-biased and scalable designs lower the cost of taking a read lock on many cores~\cite{calciu2013,liu2014,bravo2019}. These works study the lock, mostly in isolation from the operation that uses it.
+\textit{Reader-writer admission.} A reader-writer lock admits concurrent readers and excludes writers~\cite{courtois1971}; its admission policy decides who waits. Reader-preference, writer-preference and fair queue-based locks have long been distinguished~\cite{mellor1991,hsieh1992,krieger1993}, and recent work still tunes queue fairness against throughput~\cite{hoshino2025}. Phase-fair locks alternate reader and writer phases so that a reader waits for at most one writer phase, which bounds blocking in real-time systems~\cite{brandenburg2009,brandenburg2010}. Reader-biased and NUMA-aware designs lower the cost of read acquisition on many cores~\cite{calciu2013,liu2014,bravo2019}, and admission that favours a subset of waiters can raise throughput at the expense of fairness~\cite{dice2017}. Go's \texttt{RWMutex} blocks new readers once a writer is pending and, at writer release, returns the waiting readers' slots through a runtime semaphore without handing a slot to a specific waiter~\cite{goRWMutex,goRWMutexSrc}. These works study the lock, mostly in isolation from the operation it protects. We study what an admission rule does inside an LSM commit path: how many reads one writer acquisition admits, and which readers get them.
 
-\textit{Reference-counted read paths.} LevelDB takes references on memtables and the current version under its mutex and releases it while reading, and its writer releases the mutex around log append and synchronization~\cite{leveldb}. RocksDB readers reference a SuperVersion and Pebble readers a read state~\cite{rocksdb,pebble}. Hazard pointers and epoch-based reclamation protect a reader's references without a lock held across the access~\cite{michael2004,hart2007}. These shorten the reader's hold and leave the writer's critical section in place. Other LSM work scales components~\cite{golan2015,flodb2017}, schedules internal I/O~\cite{balmau2019}, or studies write stalls~\cite{luo2019,dong2021}; group commit and early lock release shorten writer work~\cite{dewitt1984,aether2010}. Benchmarking guidance covers host-state pitfalls and open versus closed load~\cite{georges2007,hoefler2015,traeger2008,schroeder2006}.
+\textit{LSM concurrency and reference lifetimes.} LevelDB takes references on memtables and the current version under its mutex and releases it while reading, and releases it around log synchronization~\cite{leveldb}; RocksDB and Pebble readers reference a SuperVersion or read state~\cite{rocksdb,pebble}. Hazard pointers and epochs protect references without a lock held across the access~\cite{michael2004,hart2007}. These shorten the reader's hold and leave the writer's critical section in place. Other LSM work scales components and concurrency~\cite{golan2015,flodb2017,raju2017,lepers2019}, schedules internal I/O~\cite{balmau2019}, or studies write stalls~\cite{luo2019,dong2021}; group commit and early lock release shorten writer work~\cite{dewitt1984,aether2010}.
 
-\textit{What this adds.} We measure how an admission rule and a reference-counted read path interact in one engine: how the number of exclusive acquisitions per commit sets reads and writes, how the effect differs below and at capacity, and how the writer's own hold limits reader-side replacements. Our implementations do not reproduce LevelDB, RocksDB, or Pebble, and we make no claim about their commit paths.
+\textit{What this adds.} We quantify the coarse lock's cost by load regime, establish a falsifiable coupling law for its reads and test it by changing the acquisition count, and separate aggregate admission from individual participation by changing only the lock policy. Our implementations do not reproduce LevelDB, RocksDB, or Pebble, and we make no claim about their commit paths.
 
 \section{Designs and Commit Path}
 \label{sec:designs}
-All designs share a skip-list memtable~\cite{pugh1990}, SSTables with 4~KiB data blocks and a flat sparse index, and one \texttt{ReadAt} per visited block; there is no application block cache. Every read first searches active and frozen memory under \texttt{Mu.RLock}. CoarseLock keeps that lock until the SSTable search ends. Lease copies table-reader pointers under the lock, takes an atomic lease on every active table, and searches outside the lock, even when only one range can match. Snapshot pins one immutable reader-set descriptor under the manager read lock and \texttt{snapshotMu}, and searches outside both. Both replacements still take \texttt{Mu.RLock} to search memory. Table~\ref{tab:arms} summarizes the designs.
+All designs share a skip-list memtable~\cite{pugh1990}, SSTables with 4~KiB data blocks and a flat sparse index, and one \texttt{ReadAt} per visited block; there is no application block cache. Every read first searches active and frozen memory under \texttt{Mu.RLock}. CoarseLock keeps that lock until the SSTable search ends. Lease copies table-reader pointers under the lock, takes an atomic lease on every active table, and searches outside the lock. Snapshot pins an immutable reader-set descriptor and searches outside the lock. Both replacements still take \texttt{Mu.RLock} to search memory (Table~\ref{tab:arms}).
 \begin{table}[t]
 \caption{Lifetime designs with the default commit path.}
 \label{tab:arms}\centering\scriptsize\setlength{\tabcolsep}{2pt}
@@ -116,211 +121,200 @@ Property & CoarseLock & Lease & Snapshot\\\midrule
 \bottomrule\end{tabular}
 \end{table}
 
-The default commit path gives every design two exclusive acquisitions per successful commit. \texttt{Transaction.Commit} takes \texttt{Mu.Lock}, validates conflicts, appends and synchronizes the WAL, updates memory, and unlocks. It then calls \texttt{checkAndTriggerFlush}, which reacquires the exclusive lock even when no flush is needed. Without a flush that second acquisition is redundant, and Section~\ref{sec:intervention} removes it. Validation can read delayed SSTable blocks, and validation and fsync stay inside the exclusive hold after either reader-side fix. Each acquisition is a separate opportunity to admit queued readers.
+\texttt{Transaction.Commit} takes \texttt{Mu.Lock}, validates conflicts, appends and synchronizes the WAL, updates memory, and unlocks. It then calls \texttt{checkAndTriggerFlush}, which reacquires the exclusive lock even when no flush is needed. Without a flush that second acquisition is redundant; an experiment-only flag, off by default, moves the threshold check into the first hold and skips it ($k=1$). Validation can read delayed SSTable blocks, and validation and fsync stay inside the exclusive hold in every design.
 
 \section{Method}
 \label{sec:method}
-The host is an AMD Ryzen 7 7445HS with six cores, twelve logical CPUs, 15.2~GiB RAM, and a Samsung MZVL8512HFLU NVMe SSD, running Windows 11 Home build 26200 on NTFS with \texttt{GOMAXPROCS=12}. Every campaign recorded the Go toolchain as go\GoVersion{}. Except for table-count variants, fixtures have 10,000 keys in four disjoint tables, 128-byte values, and uniform lookups with target hit ratio 0.95. Trials use 2~s reader-only warmup, a 10~s window, and 200~ms cooldown. Delay is injected before each point-read \texttt{ReadAt}, including writer validation. Zero is no delay, 20 and 200~$\mu$s use a yielding spin, and 2~ms sleeps 1.5~ms and then spins.
+\textit{Hosts.} The Windows host is a laptop with an AMD Ryzen 7 7445HS (six cores, twelve logical CPUs), 15.2~GiB RAM and a Samsung NVMe SSD, running Windows 11 on NTFS. The Linux host is a CloudLab \ClNodeType{} server: one Intel \ClCPU{} socket with \ClCores{} cores and \ClLogicalCPUs{} logical CPUs, Ubuntu with Linux \ClKernel{}, scratch data on a dedicated \ClDisk{} drive (ext4), performance governor, and no other workload during a campaign. Both used go\GoVersion{}.
+
+\textit{Workload.} Fixtures have 10,000 keys in four disjoint tables, 128-byte values, and uniform lookups with target hit ratio 0.95. Delay is injected before each point-read \texttt{ReadAt}, including writer validation; 20 and 200~$\mu$s use a yielding spin and 2~ms sleeps then spins. Linux campaigns also split the reader's delay from the writer's validation delay, used real NVMe reads through \texttt{O\_DIRECT} without injected delay (E), disjoint write keys for up to eight writers (D), and per-operation phase tracing (B, H). Table~\ref{tab:campaigns} lists the campaigns.
+
 \begin{table*}[t]
-\caption{The seven campaigns. Mixed uses a free-running writer; $f$ is the fraction of earlier Lease capacity at which writes are paced, with closed or open readers. Rounds are matched triplets per cell, except the intervention, which uses four-run units. Pause ``none'' means back to back. A legacy-scan cell uses an earlier full-scan reader and is reported in the extended report.}
+\caption{Campaigns. Every protocol was frozen by commit hash before its first trial; rounds are paired units per cell. W: Windows laptop; L: Linux server. Full cells, hypotheses and outcomes are in the extended report~\cite{extended}.}
 \label{tab:campaigns}\centering\scriptsize\setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{@{}llllp{0.39\textwidth}rl@{}}\toprule
-Campaign & Purpose & Readers & Delays ($\mu$s) & Workload & Rounds & Pause\\\midrule
-Initial, Mixed & write and read ratios & 4, 16 & 0, 20, 200, 2000 & 1~MiB memtable; one legacy-scan cell & 10 & none\\
-Initial, Publication & publication waits & 16 & 0, 200, 2000 & twenty pre-frozen memtables released every 0.5~s; one legacy-scan cell & 10 & none\\
-Initial, Churn & flush-heavy load & 1, 4, 16 & 0 & 16~KiB memtable, frequent flushing & 10 & none\\
-Intervention & acquisition count & 4, 16 & 0, 20, 200, 2000 & Mixed with one or two acquisitions & 5 & none\\
-Compaction & background compaction & 4, 16 & 0, 200, 2000 & Mixed; merge-all compaction on a fixed timer, on and off & 10 & none\\
-Table count & table-count effect & 4, 16 & 0 & 4 to 256 tables, disjoint ranges; read-only or one free writer & 10 & none\\
-Paced & below-capacity response & 16 & 0, 200, 2000 & $f\in\{0.2,0.8\}$ at \PacedRatesZero{}, \PacedRatesMedium{}, \PacedRatesHigh{} writes/s ($f=0.2/0.8$) & 10 & none\\
-Settled & paced cells again; sentinels & 16 & 0, 200, 2000 (sentinels also 20) & paced cells, 700 writes/s at 200\,$\mu$s, earlier cells rerun as sentinels & 10 & 20~s\\
-Follow-up & hold against write rate & 16 (4) & 0 & \FollowRateLow{}, \FollowRateSecond{}, \FollowRateThird{}, \FollowRateHigh{} writes/s, \FollowMemLarge{}~MiB memtable, closed readers; fsync off and \FollowMemSmall{}~MiB cells at \FollowRateHigh{}; one Mixed rerun ($r=4$) with histograms & 10 & 20~s\\\bottomrule
+\begin{tabular}{@{}llp{0.50\textwidth}rrl@{}}\toprule
+Host & Campaign & What varies & Rounds & Trials & Used in\\\midrule
+W & Mixed, Publication, Churn & delay 0--2~ms, 4 and 16 readers, free-running writer; publication waits; flush-heavy load & 10 & \multirow{6}{*}{\FollowTotalTrials{}} & \ref{sec:cost}, \ref{sec:admission}\\
+W & Intervention & one or two exclusive acquisitions per commit, delay 0--2~ms & 5 & & \ref{sec:admission}\\
+W & Compaction, Table count & background compaction; 4 to 256 tables & 10 & & extended report\\
+W & Paced, Settled & writes paced below and near capacity; 20~s pauses & 10 & & \ref{sec:cost}\\
+W & Follow-up & write rate 183--732/s, hold share & 10 & & \ref{sec:writer}\\\midrule
+L & A: coupling & $k\in\{1,2\}$, 4 and 16 readers, reader delay 0--2~ms & 10 & \ClTrialsA{} & \ref{sec:admission}\\
+L & B: tracing & recording cost; phase traces, 5~s windows & 15 & \ClTrialsB{} & \ref{sec:identity}\\
+L & C: memtable & write rate 183--732/s, read or never-read write keys & 10 & \ClTrialsC{} & \ref{sec:writer}\\
+L & D: writers & 1, 2, 4, 8 writers on disjoint keys & 10 & \ClTrialsD{} & \ref{sec:admission}\\
+L & E: NVMe & real reads via \texttt{O\_DIRECT}, no injected delay & 10 & \ClTrialsE{} & \ref{sec:admission}\\
+L & H: identity & Go \texttt{RWMutex} vs phase-fair lock, traced & 15 & \ClTrialsH{} & \ref{sec:identity}\\
+L & F: hold & commit hold delay at fixed write rate & 10 & \ClTrialsF{} & \ref{sec:writer}\\\bottomrule
 \end{tabular}
 \end{table*}
 
-Pairing holds seeds and operation streams fixed within each cell-round unit, with randomized interleaving. Throughput counts in-window completions per measured window. Service time runs from issue to completion and response time from intended arrival; a trial below 0.95 completed/offered writes is flagged saturated, and completion tails under overload are censored from below. We write $r$ for readers, $d$ for delay, $W,R$ for write and read throughput, $S=W_{\mathrm{CL}}/W_{\mathrm{L}}$, and $q=R/(rW)$. Equivalence uses paired log ratios and the margin $[0.90,1/0.90]$, chosen by the author, with Holm-adjusted TOST~\cite{schuirmann1987,lakens2017,holm1979}. A CI wholly beyond the margin is not equivalent, and other results are inconclusive. As an exploratory check we repeat the classifications at $[0.95,1/0.95]$. At $\pm5\%$ fewer equivalences hold, and most of those lost become inconclusive rather than not equivalent: of the ten write and fourteen read Lease/Snapshot tests, \ReEqHTwoWritesFiveEquiv{} and \ReEqHTwoReadsFiveEquiv{} stay equivalent after Holm adjustment (\SensitivityW{} and \SensitivityR{} by unadjusted 90\% CIs), and \ReEqHCPrimaryFiveEquiv{} of twelve with compaction on. Only read-only reads at 64 tables with four readers and the zero-delay closed-reader median-response check (Section~\ref{sec:cost}) become not equivalent. Trend tests use exact Page tests~\cite{page1963}.
+\textit{Design and statistics.} Pairing holds seeds and operation streams fixed within each unit, with randomized order. We write $r$ for readers, $d$ for delay, $W,R$ for write and read throughput, $S=W_{\mathrm{CL}}/W_{\mathrm{L}}$, and $q=R/(rW)$. Ratios are paired geometric means with Student $t$ intervals; equivalence uses the margin $[0.90,1/0.90]$, chosen by the author, with Holm-adjusted TOST~\cite{schuirmann1987,lakens2017,holm1979}; directional and band tests are Holm-adjusted within named families; trends use exact Page tests~\cite{page1963}. One retry per failed trial was allowed; no Linux trial failed.
 
-Seven pre-specified protocols were frozen by commit hash before campaign trials~\cite{nosek2018}. Table~\ref{tab:prereg} lists the main predictions, including those that failed or were only partly supported; the extended report~\cite{extended} lists all 24 outcomes. Besides the \FollowTotalTrials{} retained trials, \ReDiscardTotalStarted{} trials were started and not retained: \ReDiscardSmokeTotal{} smoke trials, \ReDiscardCalibration{} calibration trials for the pause, and 53 in two aborted starts (38 finished and one interrupted in the first campaign, \ReDiscardFollowAbortedStarted{} in the follow-up). No retained trial was retried; the extended report gives the detail.
+\textit{Confirmatory and exploratory.} Results tied to a pre-specified prediction are confirmatory and named by their hypothesis (Table~\ref{tab:prereg}); everything else is labelled exploratory, and no exploratory result is stated as established. Two Linux campaigns (H and F) were designed after session-one results; their protocol discloses the post hoc trace inspection and container pilot that motivated them, and neither pilot enters any analysis. Trial spacing mattered on Windows: back-to-back trials raised the largest fsync, and later campaigns froze a 20~s pause (extended report).
 
-Trial spacing mattered. Trials started immediately after another had a largest fsync near 55~ms: in 9/9 same-specification pairs it was higher back to back, with median \StallBackMedian{}~ms, range \StallBackRange{}, than after 30~s pauses, \StallSettledMedian{}~ms, range \StallSettledRange{}, with nonoverlapping ranges (exploratory diagnosis; the cause is unknown). Calibration pauses of at least 15~s removed the band above about 45~ms in 18/18 trials, and the settled protocol froze a 20~s pause. A burst near 31~ms was not removed by pausing and was uncontrolled. The fsync-ceiling check raised its ceiling from \HSDraftMs{} to \HSThresholdMs{}~ms after we saw calibration trials and before any campaign trial; three of \HSDesignCount{} design-level medians (\HSAboveDraftRange{}~ms) exceed \HSDraftMs{}~ms, so it would have failed at the draft ceiling. The sentinel recheck triggered no rerun: of \SettledSentinelTotal{} metrics, \SettledSentinelUnchanged{} were unchanged, \SettledSentinelInconclusive{} inconclusive, and \SettledSentinelChanged{} changed, though tails moved: at 2~ms, CoarseLock/Lease response p99 ratios fell from \SettledTailRatioClosedOld{} to \SettledTailRatioClosedNew{} with closed readers and from \SettledTailRatioOpenOld{} to \SettledTailRatioOpenNew{} with open readers.
 \begin{table*}[t]
-\caption{Main pre-specified predictions and outcomes. H-S is a protocol check. All 24 outcomes are in the extended report.}
+\caption{Main pre-specified predictions and outcomes. Supported and failed predictions are shown alike; all outcomes are in the extended report.}
 \label{tab:prereg}\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lp{0.52\textwidth}ll}\toprule
-Prediction & In plain words & Outcome & Section\\\midrule
-H1 & CoarseLock/Lease write ratio falls as delay rises & Supported & \ref{sec:cost}\\
-H2 & Lease/Snapshot throughput and publication waits match the margin & Partly supported (waits not established) & \ref{sec:replacement}\\
-Intervention P1--P3 & Reads per reader per commit follow acquisition count; removing one acquisition lowers the read ratio; cycle errors fit & Supported & \ref{sec:admission}\\
-H-C & Lease/Snapshot throughput matches with compaction on & Supported & \ref{sec:replacement}\\
-H-T2 & Equivalence at four tables; read-only separation at 256 & Supported & \ref{sec:replacement}\\
-H-P1 & CoarseLock/Lease write response p99 ratio rises with delay & Failed & \ref{sec:cost}\\
-H-P2 & Below-capacity write throughput matches the margin & Supported & \ref{sec:cost}\\
-H-P3 & Higher-load writes match at zero delay and separate at higher doses & Partly supported; failed at 200~$\mu$s & \ref{sec:cost}\\
-H-M1--H-M3 & Median response ratio rises with delay; both CoarseLock waits fit the delay band & Supported & \ref{sec:cost}\\
-H-P4, H-R, H-F3 & Lease/Snapshot reads match across paced write rates, including the cell left open & H-P4, H-F3 partly supported; H-R failed & \ref{sec:replacement}\\
-H-W & CoarseLock/Lease write throughput separates at 700 writes/s & Supported & \ref{sec:cost}\\
-R-check & Rechecked metrics and classes; rerun if the rule triggers & No rerun triggered; five metrics inconclusive & \ref{sec:method}\\
-H-S & Protocol check: median largest fsync below a ceiling raised from \HSDraftMs{} to \HSThresholdMs{}~ms & Supported at the raised ceiling & \ref{sec:method}\\
-H-F1 & Reads scale with free share across write rates, slope in \FollowSlopeBand{} & Failed & \ref{sec:writer}\\
-H-F2 & Reads rise as write rate falls & Supported & \ref{sec:writer}\\
-H-F4 & CoarseLock read latency has fast and blocked groups with a near-empty gap & Supported & \ref{sec:admission}\\\bottomrule
+\begin{tabular}{@{}llp{0.42\textwidth}p{0.30\textwidth}l@{}}\toprule
+Host & Prediction & In plain words & Outcome & Section\\\midrule
+W & H1 & CoarseLock/Lease write ratio falls as delay rises (saturated writer) & Supported & \ref{sec:cost}\\
+W & H-P2; H-M1--H-M3 & Below-capacity writes match; median response ratio rises with delay & Supported & \ref{sec:cost}\\
+W & H-P1, H-P3 & p99 response ratio rises with delay; higher-load writes separate at 200~$\mu$s & Failed; partly supported & \ref{sec:cost}\\
+W & Intervention P1--P3 & $q$ follows acquisition count; removing one lowers the read ratio & Supported & \ref{sec:admission}\\
+L & H-CA1, H-CD1, H-CE1 & CoarseLock $q$ within 5\% of $k$, by delay, writer count, NVMe reads & \ClBandPassed{}/\ClBandPlanned{} settings; fails at $r=16$, $d=0$ & \ref{sec:admission}\\
+L & H-CA2, H-CE2; H-CA3 & $k=1$ lowers the CoarseLock/Lease read ratio; raises CoarseLock writes & Supported with read cost; not at $d=0$ (4/6); supported & \ref{sec:admission}\\
+L & H-CA4, H-CD2, H-CE3 & Renewal $q$ model within 15\% in every cell & Failed for Lease (\ClModelLeaseFailA{}/\ClModelLeaseCellsA{}, \ClModelLeaseFailD{}/\ClModelLeaseCellsD{}, \ClModelLeaseFailE{}/\ClModelLeaseCellsE{} Lease cells) & \ref{sec:limits}\\
+L & H-CB1; H-CB2 & Recording is neutral; distinct readers per window near 1 under Go's lock & Failed (traced Lease); failed (0/4) & \ref{sec:identity}\\
+L & H-I1--H-I4 & Count near 1 for both locks; phase-fair restores identity; stealing signature & Supported (8/8, 4/4, 4/4, 4/4) & \ref{sec:identity}\\
+W, L & H-F1 (W); H-M1 (L) & Reads scale with free share across write rates & Failed; failed & \ref{sec:writer}\\
+L & H-F1--H-F4, H-X & At fixed rate reads scale with free share; memory-hit effect; sync costs through its hold & Supported & \ref{sec:writer}\\\bottomrule
 \end{tabular}
 \end{table*}
 
 \section{What the Coarse Lock Costs}
 \label{sec:cost}
-Below capacity, holding the lock costs median write response and not write throughput. In the paced campaign CoarseLock's write throughput matched Lease's in \PacedHPTwoCount{}/6 below-capacity cells. In the settled campaign, with sixteen readers and writes paced below capacity, the CoarseLock/Lease median response ratio rose with delay: \SettledMedianClosed{} at zero delay, 200~$\mu$s, and 2~ms with closed readers, and \SettledMedianOpen{} with open readers (Table~\ref{tab:settled}). The rise held in both reader modes, with maximum Page's $L=\SettledPageL$, Holm-adjusted $p=\SettledPageHolm$, and every round in the predicted order, and the ratios were not equivalent in all four tests at 200~$\mu$s and 2~ms. Both lock waits behind the penalty were measured: at 2~ms with closed readers CoarseLock's first wait was \SettledLockWaitCL{}~ms and its flush check \SettledFlushCL{}~ms, with 95\% CIs, against \SettledLockWaitL{} and \SettledFlushL{}~ms for Lease. At zero delay no effect was predicted and the 90\% CIs, \SettledMedianZeroClosed{} and \SettledMedianZeroOpen{}, were inside the margin; in the exploratory $\pm5\%$ check the closed-reader interval lies wholly above $1/0.95$ and is not equivalent.
-\begin{table*}[t]
-\caption{Settled campaign, ten rounds per cell. The write response p50 ratio is the paired geometric CoarseLock/Lease mean with its 90\% CI; phases are arithmetic means of per-trial p50 in ms; the last column is the cell median of the trial largest fsync in ms. At 700 writes/s CoarseLock is past capacity, so its response p50 is a completion-only backlog figure, and those ratios are not reported (censored) because they are not true latency ratios.}
-\label{tab:settled}\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrl l rrrr r}\toprule
- & & & CoarseLock/Lease & \multicolumn{2}{c}{CoarseLock} & \multicolumn{2}{c}{Lease} & Largest\\
-Delay & Writes/s & Readers & Response p50 [90\% CI] & Lock wait & Flush check & Lock wait & Flush check & fsync\\\midrule
-\TblSettledRows
-\bottomrule\end{tabular}
-\end{table*}
+Below capacity, holding the lock costs median write response and not write throughput (Windows). In the paced campaign CoarseLock's write throughput matched Lease's in \PacedHPTwoCount{}/6 below-capacity cells (H-P2). In the settled campaign, with sixteen readers and writes paced below capacity, the CoarseLock/Lease median response ratio rose with delay: \SettledMedianClosed{} at zero delay, 200~$\mu$s, and 2~ms with closed readers, and \SettledMedianOpen{} with open readers (H-M1, Page's $L=\SettledPageL$, Holm-adjusted $p=\SettledPageHolm$). Both lock waits behind the penalty were measured: at 2~ms with closed readers CoarseLock's first wait was \SettledLockWaitCL{}~ms and its flush check \SettledFlushCL{}~ms, against \SettledLockWaitL{} and \SettledFlushL{}~ms for Lease. The pre-specified p99 trend failed (H-P1): every high-load round had a censored component and at low load the ratio did not rise.
 
-With a saturated writer the cost is write throughput, and it grows with the reader's hold (Fig.~\ref{fig:penalty}). At about 34~$\mu$s and four readers CoarseLock completed 7.4\% fewer writes than Lease, ratio 0.926 with 95\% CI $[0.881,0.974]$; around 163--173~$\mu$s losses were 24--30\%, and around 1.9~ms they were 64--69\%. The ratio fell with delay at both reader counts, with Page's $L=294$, exact one-sided $p=\HOneP$, and ten paired blocks each. The delay reaches the writer too. The Mixed cells record only the reader hold and the first lock wait, not validation; the settled campaign, which records validation, shows it costing about one injected delay per commit for both designs, so the exclusive hold per commit grew from about 1.1~ms at zero delay to about 3.0~ms at 2~ms, beside a Mixed CoarseLock reader hold of about 34~$\mu$s at the 20~$\mu$s dose (four readers) and about 1.9~ms at 2~ms. Lease's mean commit cycle at four readers also rose from 1.07~ms at zero delay to 2.79~ms at 2~ms in an exploratory comparison, which is consistent with validation reads of delayed blocks under the exclusive lock.
+With a saturated writer the cost is write throughput, and it grows with the reader's hold (Fig.~\ref{fig:penalty}, H1). At about 34~$\mu$s and four readers CoarseLock completed 7.4\% fewer writes than Lease, ratio 0.926 with 95\% CI $[0.881,0.974]$; around 163--173~$\mu$s losses were 24--30\%, and around 1.9~ms they were 64--69\% (Page's $L=294$, exact one-sided $p=\HOneP$). Below about 40~$\mu$s the 7.4\% is a point estimate, not a bound: the sixteen-reader interval includes no loss. The delay reaches the writer too: validation reads cost about one injected delay per commit for both CoarseLock and Lease, so the exclusive hold per commit grew from about 1.1~ms at zero delay to about 3.0~ms at 2~ms.
 \begin{figure*}[t]
 \centering\includegraphics[width=0.74\textwidth]{fig_penalty_no_legacy.pdf}
-\caption{Mixed workload: paired CoarseLock/Lease write ratios (left) and read ratios (right) against CoarseLock's arithmetic mean trial read-lock hold, at four injected doses. Bars are 95\% paired log-$t$ CIs. Measured hold is descriptive, not a separately randomized treatment.}
+\caption{Windows, Mixed workload: paired CoarseLock/Lease write ratios (left) and read ratios (right) against CoarseLock's arithmetic mean trial read-lock hold, at four injected doses. Bars are 95\% paired log-$t$ CIs. Measured hold is descriptive, not a separately randomized treatment.}
 \label{fig:penalty}
 \end{figure*}
 
-Four things limit these results. Below about 40~$\mu$s the largest point loss, 7.4\%, is not a confidence bound: the 20~$\mu$s intervals were $[0.881,0.974]$ and $[0.887,1.004]$, allowing larger losses and, for sixteen readers, no loss, and the point estimates were not strictly monotonic (at sixteen readers $S$ rose from 0.937 to 0.944 between zero and 20~$\mu$s). The higher-load comparison failed at 200~$\mu$s: its offered rate placed capacity next to the equivalence boundary, so the result was inconclusive in both modes, \PacedHPThreeMediumClosed{} and \PacedHPThreeMediumOpen{}, and only \PacedHPThreeCount{}/6 predictions were met. The flaw was visible before freezing, since earlier capacity divided by offered rate was $\PacedDesignCapacity/\PacedDesignOffered=\PacedDesignFraction$, already next to the 0.90 margin. A repair at 700 writes/s found writes not equivalent, \SettledHWClosed{} and \SettledHWOpen{} (90\% CIs). The p99 prediction failed: at $f=0.8$ the p99 trend tests were significant, with adjusted $p=\PacedPageHolmHighClosed$ for closed and $\PacedPageHolmHighOpen$ for open readers, but every round had a censored component, so they detect backlog and not true p99s, and at $f=0.2$, where the ratio was predicted to rise below capacity, it did not (adjusted $p=\PacedPageHolmLowClosed$ closed, $\PacedPageHolmLowOpen$ open). A few stalls, with individual write-service maxima of \PacedStallRange{}~ms, decide the p99 of about \PacedLowWriteCount{} writes.
-
-\section{Admission Coupling and the Fix}
+\section{Admission Coupling in the CoarseLock Commit Path}
 \label{sec:admission}
-With a saturated writer, reads follow exclusive acquisitions. CoarseLock read more than Lease through the 200~$\mu$s dose and less at 2~ms, a crossing that was unpredicted. If each exclusive acquisition admits approximately one read per reader, then
+\subsection{The model and its assumptions}
+CoarseLock read more than Lease through the 200~$\mu$s dose and less at 2~ms (Fig.~\ref{fig:penalty}, right), a crossing that was not predicted. Admission coupling explains it. If each exclusive acquisition admits about one read per reader, then
 \begin{equation}
-R_{\mathrm{CL}}\simeq k\,r\,W_{\mathrm{CL}},\qquad k=2\text{ on the default path}.
+R_{\mathrm{CL}}\simeq k\,r\,W_{\mathrm{CL}},\qquad q=\frac{R_{\mathrm{CL}}}{r\,W_{\mathrm{CL}}}\simeq k .
 \label{eq:coupling}
 \end{equation}
-Individual trials in the eight Mixed and three Churn cells had $q=\ReQAllCoarseTrialMin$--$\ReQAllCoarseTrialMax$ for CoarseLock, despite changing delay and reader count. Lease and Snapshot readers do I/O outside the lock and can miss the short second admission: their trial $q$ ranged from \ReQAllLeaseTrialMin{} to \ReQAllLeaseTrialMax{} for Lease and from \ReQAllSnapshotTrialMin{} to \ReQAllSnapshotTrialMax{} for Snapshot, and Lease's cell mean fell from about 1.7 at zero delay to about 1.3 at 20 and 200~$\mu$s and about one at 2~ms. With a saturated writer, then, readers in every design completed at most about two reads per reader per commit, so CoarseLock's read gain is a gain inside a starved regime. An exploratory cycle check predicts CoarseLock's commit cycle as Lease's cycle plus two mean first-acquisition waits; its errors were $-3.6\%$ to $+10.6\%$ in those eight Mixed cells. Paced counts also replicated the coupling out of sample: with closed readers at $f=0.8$ and 200~$\mu$s CoarseLock read \PacedReadsMedium{} per second against $2rW=\PacedCoupledReadsMedium$.
+Since $R=q\,r\,W$, the CoarseLock/Lease read ratio is the ratio of $q$ values times $S$: CoarseLock gains reads through a higher $q$ and loses them through lower $W$. The model rests on three assumptions. (i) \emph{The writer is saturated}: it is pending or holding the lock almost continuously, so a reader that finishes a read meets a pending writer. (ii) \emph{The read lock spans the whole read}, and a reader's cycle, lock hold plus time outside the lock, is shorter than one window between exclusive acquisitions, so it is queued again before the next acquisition. (iii) \emph{Admission is writer-preferring with batch release}: a pending writer blocks new readers, and its release admits the queued ones. Under these assumptions Eq.~\eqref{eq:coupling} is an aggregate law. It says how many reads one acquisition admits on average, not that each reader reads exactly once per window; Section~\ref{sec:identity} separates the two.
 
-CoarseLock read more than Lease in six Mixed cells (Table~\ref{tab:readgain}). Since $R=q\,r\,W$, the read ratio equals the ratio of $q$ values times $S$: the gain comes from CoarseLock's higher $q$, and its lower write throughput shrinks it. In two of the six cells the write-loss CI includes one while the read gain's excludes it: at four readers and zero delay $S$ was \GainCellFourZeroS{} with reads \GainCellFourZeroR{}, and at sixteen readers and 20~$\mu$s $S$ was \GainCellSixteenTwentyS{} with reads \GainCellSixteenTwentyR{}. The read ratio peaked at the 20~$\mu$s dose at both reader counts, \ReReadRatioFourTwenty{} at four readers and \ReReadRatioSixteenTwenty{} at sixteen, with intervals that overlap neither the zero-delay nor the 200~$\mu$s interval (right panel of Fig.~\ref{fig:penalty}, plotted at measured hold). Both 20 and 200~$\mu$s spin and the switch to sleeping lies between 200~$\mu$s and 2~ms, so the peak is not a sleep-versus-spin effect. Four readers leave the twelve logical CPUs undersubscribed and the peak is there too, so the peak does not need CPU oversubscription.
+\subsection{Validation}
+On Windows, individual CoarseLock trials in the eight Mixed and three Churn cells had $q=\ReQAllCoarseTrialMin$--$\ReQAllCoarseTrialMax$ despite changing delay and reader count, while Lease and Snapshot, whose readers do I/O outside the lock, ranged from \ReQAllLeaseTrialMin{} to \ReQAllLeaseTrialMax{} for Lease. The pre-specified intervention removed the redundant acquisition with five paired units per cell: CoarseLock trial $q$ ranged 2.002--2.013 for $k=2$ and 1.001--1.006 for $k=1$, the six applicable ratio-of-read-ratios CIs lay below one, and all four higher-dose write-improvement CIs exceeded one. With one acquisition, CoarseLock's read advantage at zero and 20~$\mu$s was no longer detectable (for example \LowDoseReadFourTwenty{} and \LowDoseReadSixteenTwenty{} at 20~$\mu$s with four and sixteen readers). With a saturated writer, then, readers in every design completed at most about two reads per reader per commit, so CoarseLock's read gain is a gain inside a starved regime.
+
+On Linux the coupling replicated with ten paired rounds and widened its scope (Table~\ref{tab:coupling}). CoarseLock $q$ lay within 5\% of $k$ in \ClBandPassed{} of \ClBandPlanned{} pre-specified settings, within \ClQMaxDevPct\% of $k$ in every passing one: \ClQSecondRange{} for $k=2$ and \ClQInlineRange{} for $k=1$, across reader delays 0--2~ms (A), one to eight writers on disjoint keys (D; \ClWritersSecond{} and \ClWritersInline{}), and real NVMe reads with no injected delay (E). Removing the acquisition again lowered the CoarseLock/Lease read ratio wherever reads had a cost: \ClGainFourTwenty{} and \ClGainSixteenTwenty{} at 20~$\mu$s, \ClGainFourTwoHundred{} and \ClGainSixteenTwoHundred{} at 200~$\mu$s, and \ClNvmeGainFour{} \ClNvmeGainFourCI{} and \ClNvmeGainSixteen{} \ClNvmeGainSixteenCI{} with NVMe reads (H-CA2, H-CE2). It raised CoarseLock writes \ClWriteGainRange{} times at 200~$\mu$s and 2~ms (H-CA3).
+\begin{table}[t]
+\caption{CoarseLock reads per reader per commit, $q$, against exclusive acquisitions per commit, $k$. Ranges of cell means (Windows Mixed: trial values).}
+\label{tab:coupling}\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}llll@{}}\toprule
+Host, campaign & Varies & $q$ at $k=2$ & $q$ at $k=1$\\\midrule
+W Mixed, Churn & $r$, $d$ 0--2~ms & \ReQAllCoarseTrialMin--\ReQAllCoarseTrialMax & --\\
+W Intervention & $r$, $d$ 0--2~ms & 2.002--2.013 & 1.001--1.006\\
+L A, D, E (27 settings) & $r$, $d$, writers 1--8, NVMe & \ClQSecondRange & \ClQInlineRange\\
+L A, $r=16$, $d=0$ & & \ClQFail{} \ClQFailCI{} & in band\\
+L H (traced) & Go and phase-fair lock & see Table~\ref{tab:locks} & --\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Applicability and failure boundaries}
+The law held for CoarseLock with one to eight writers, four and sixteen readers, injected delays from zero to 2~ms, real NVMe reads, and both hosts. It has four boundaries. First, at sixteen readers with no delay on Linux $q$ was \ClQFail{} \ClQFailCI{}, above the band (H-CA1); with no read cost, readers exceed one read per reader per acquisition, and Section~\ref{sec:identity} shows that this is not reader stealing. Second, the removal did not lower the read ratio at zero delay (\ClGainFourZero{} and \ClGainSixteenZero{}), where reads cost almost nothing. Third, the law needs a saturated writer: below capacity the writer is not continually pending, and at matched write rates the CoarseLock read gain was absent (Windows, descriptive). Fourth, it does not transfer to designs whose readers do I/O outside the lock. A renewal model that adds the reader's cycle to Eq.~\eqref{eq:coupling} passed in all \ClModelCoarseCells{} CoarseLock cells but failed in \ClModelLeaseFailA{} of \ClModelLeaseCellsA{}, \ClModelLeaseFailD{} of \ClModelLeaseCellsD{}, and \ClModelLeaseFailE{} of \ClModelLeaseCellsE{} Lease cells, always over-predicting (H-CA4, H-CD2, H-CE3). Where every CoarseLock prediction is $k$, those passes restate the band tests. We therefore state the model for CoarseLock only.
+
+\section{Admission Policy and Individual Participation}
+\label{sec:identity}
+Equation~\eqref{eq:coupling} counts reads per window. A window is the interval between two consecutive exclusive acquisitions, and we measure two things in it from per-operation traces: reads per reader per window, the count form, and distinct readers per reader slot, the identity form. Their difference is a \emph{repeat}, a reader's second read in a window. Campaign B's frozen trace measure turned out to be the identity form, although its protocol text described the count form; tested against $[0.90,1.10]$ under Go's lock it failed (H-CB2). The count form was about one, but only \ClBDistinct{} of reader-window slots held a distinct reader at four and sixteen readers and 20 and 200~$\mu$s.
+
+\begin{figure*}[t]
+\centering\includegraphics[width=0.95\textwidth]{fig_cl_timeline.pdf}
+\caption{Measured CoarseLock trace excerpts, four readers, 20~$\mu$s delay, Linux (campaign H, round 1). Excerpts are chosen by a fixed rule: under Go's lock, the first window after 1~s that holds a repeat; under the phase-fair lock, the first commit after 1~s. Under Go's lock (top), after the commit releases, reader 0 completes a block-free read in under a microsecond, is admitted again while the writer is already pending for the flush check, and reader 3, queued since before the commit, completes no read in that window (shaded). The phase-fair lock (bottom) admits each queued reader once per window. This is one excerpt; the measured shares are in Table~\ref{tab:locks}.}
+\label{fig:cltimeline}
+\end{figure*}
+
+\textit{Mechanism and test.} The traces suggested a specific account (Fig.~\ref{fig:cltimeline}). When a writer releases Go's \texttt{RWMutex}, it returns one semaphore count for each reader that queued while the writer was pending, without handing a count to a particular reader~\cite{goRWMutexSrc}. A reader that finishes a short read and calls \texttt{RLock} before a released reader has run can take such a count, so the window keeps $r$ reads while one reader reads twice and another not at all. We call this \emph{permit stealing}. The repository's experimental phase-fair lock admits, at a writer's release, exactly the readers holding tickets issued before the release and blocks later tickets while a writer waits, so it cannot be stolen from. Campaign H tested the account against two rivals, free-period re-entry (readers re-enter before the writer calls \texttt{Lock}) and a trace artifact, by changing only the lock policy, with predictions frozen before any trial.
+
+\textit{Results (confirmatory).} All four predictions held (Table~\ref{tab:locks}; the extended report plots them). The count form stayed at \HCountRange{} under both locks (H-I1, 8/8). Under phase-fair the identity form was \HDistinctPfRange{} (H-I2, 4/4), \HDistinctGainRange{} above Go's lock in paired rounds (H-I3, 4/4), while Go's lock again gave \HDistinctGo{}, replicating campaign B. Under Go's lock \HPendingRange{} of repeats began their \texttt{RLock} after the writer that closes the window had begun its acquisition, and \HPrevShortRange{} followed a block-free read, although only \HShortShareRange{} of all reads were block-free (H-I4). Free-period re-entry predicts repeats only before the writer is pending, and a trace artifact predicts no link to the previous read; neither fits.
+
+\textit{How certain is the mechanism.} The lock-policy change is an intervention: holding everything else fixed, the policy decides identity and leaves count unchanged. The signature in H-I4 matches permit stealing and not its rivals. The instrumentation, however, records lock entry, acquisition and release times, not semaphore operations, so the step in which one reader takes another's count is inferred from Go's implementation together with these timings, not observed.
+
 \begin{table*}[t]
-\caption{The six Mixed cells where CoarseLock read more than Lease at the default commit. $q$ values are arithmetic means; $S$ and the read ratio are paired geometric ratios with 95\% $t$ CIs.}
-\label{tab:readgain}\centering\scriptsize\setlength{\tabcolsep}{4pt}
-\begin{tabular}{rl rrr ll}\toprule
-$r$ & Delay & $q_{\mathrm{CL}}$ & $q_{\mathrm{L}}$ & $q_{\mathrm{CL}}/q_{\mathrm{L}}$ & $S$ [95\% CI] & $R_{\mathrm{CL}}/R_{\mathrm{L}}$ [95\% CI]\\\midrule
-\TblReadGainRows
+\caption{Go's \texttt{RWMutex} (Go) against the phase-fair lock (PF), CoarseLock, campaign H, fifteen paired rounds per cell. Count: reads per reader per window. Distinct: distinct readers per reader slot. Repeat share: repeats per read. Last two columns: paired geometric PF/Go read and write ratios. $^\dagger$Zero delay is exploratory.}
+\label{tab:locks}\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rl rr rr rr rr rr}\toprule
+ & & \multicolumn{2}{c}{$q$} & \multicolumn{2}{c}{Count} & \multicolumn{2}{c}{Distinct} & \multicolumn{2}{c}{Repeat share} & \multicolumn{2}{c}{PF/Go}\\
+$r$ & Delay & Go & PF & Go & PF & Go & PF & Go & PF & $R$ & $W$\\\midrule
+\TblLockRows
 \bottomrule\end{tabular}
 \end{table*}
 
-\subsection{The redundant acquisition}
-\label{sec:intervention}
-The defect is the redundant second acquisition. The pre-specified intervention removes it below the flush threshold: an experiment-only flag, false by default, checks the threshold inside the first exclusive hold and skips the second acquisition when no flush is needed; validation and WAL work remain. Five paired four-run units per cell compare CoarseLock and Lease on both paths (Fig.~\ref{fig:intervention}). Reads per reader per commit followed the acquisition count: individual CoarseLock trial $q$ ranged 2.002--2.013 for $k=2$ and 1.001--1.006 for $k=1$. The six applicable ratio-of-read-ratios CIs lay below one; at four readers and 20~$\mu$s it was 0.659, 95\% CI $[0.595,0.730]$. Cycle errors were $-3.7\%$ to $+7.5\%$ with two acquisitions and $-2.0\%$ to $+8.4\%$ with one, and all four higher-dose write-improvement CIs exceeded one.
-\begin{figure*}[t]
-\centering\includegraphics[width=0.70\textwidth]{fig_intervention.pdf}
-\caption{Intervention, five paired four-run units per cell. Top: arithmetic mean reads per reader per commit. Bottom: paired geometric CoarseLock/Lease read ratios with 95\% log-$t$ CIs. Solid filled markers denote two-acquisition commits; dashed hollow markers denote one-acquisition commits below threshold.}
-\label{fig:intervention}
-\end{figure*}
+\textit{Costs (exploratory).} Fairness was not free. At 200~$\mu$s phase-fair was throughput-neutral (CoarseLock read and write ratios \HCostDTwoHundred{}). At sixteen readers with zero or 20~$\mu$s delay it lowered CoarseLock reads to \HCostCoarseRSixteen{} and writes to \HCostCoarseWSixteen{} of Go's, and Lease writes to \HCostLeaseWSixteen{}. Phase-fair thus trades some throughput where reads are cheap for complete participation; whether that trade is worth it depends on whether per-reader progress matters, for example for tail latency of individual clients.
 
-With one acquisition, the CoarseLock/Lease read ratios at zero and 20~$\mu$s were \LowDoseReadFourZero{} and \LowDoseReadFourTwenty{} at four readers and \LowDoseReadSixteenZero{} and \LowDoseReadSixteenTwenty{} at sixteen, all with 95\% CIs including one, so the read advantage at those doses was no longer detectable. CoarseLock's read ratio was below one as a point estimate at every dose and reader count (0.864, 0.848, 0.630, and 0.559 at 200~$\mu$s and 2~ms), with CIs below one at those two doses. Removing the acquisition raised CoarseLock writes, with CIs above one, at 200~$\mu$s and 2~ms and at sixteen readers with zero delay; the CIs included one at four readers with zero delay and 20~$\mu$s and at sixteen readers with 20~$\mu$s. For Lease, write ratios were \IntLeaseWriteRange{}, all with CIs including one, while its reads fell to \IntLeaseReadRange{} of the two-acquisition level. The fix is not the engine default. Apart from the write gains at higher doses, these comparisons are exploratory, with five pairs.
+\textit{Relation between repetition, missed participation and policy.} Under a fixed count, every repeat in a window is matched by a reader that misses it. Go's admission lets block-free reads convert the release batch into repeats, so missed participation grows with the share of cheap reads and the number of readers: repeat shares were \HRepeatGoRange{} at 20 and 200~$\mu$s and reached 0.717 at sixteen readers with no delay. Phase-fair admission reduced repeats to \HRepeatPfRange{}, and most of those that remained entered before the writer was pending (pending share \HPendingPfRange{}). With no delay (exploratory) phase-fair still brought the identity form to \HZeroDistinctPfFour{} and \HZeroDistinctPfSixteen{} but $q$ stayed above $k$, \HZeroQPfFour{} and \HZeroQPfSixteen{}, so the $r=16$, $d=0$ excess of Section~\ref{sec:admission} is not stealing.
 
-At write rates we could match, the read gain was absent in a descriptive comparison. With closed readers, $r=16$, $f=0.2$, and no flushes, CoarseLock and Lease achieved matched write rates at zero delay, 200~$\mu$s, and 2~ms, and the read ratios were \PacedReadLowClosed{}, with 95\% CIs. At $f=0.8$ only the zero-delay cell had near-equal writes, with read ratio 0.776 [0.666, 0.904]; the 200~$\mu$s and 2~ms cells do not have equal writes, since CoarseLock completed 0.884 and 0.388 of its offered writes. No paced cell used 20~$\mu$s, where the saturated gain peaked, and below capacity the writer is not continually waiting, so this compares regimes.
-
-In the follow-up Mixed cell, CoarseLock reads split into a fast group below \FollowFastBound{}~$\mu$s (\FollowFastA{}, \FollowRegionCI{}\% CI) and a slow group at or above \FollowBlockedBound{}~$\mu$s (\FollowBlockedA{}), with \FollowValleyA{} between them. Lease and Snapshot show the same two groups, with \FollowBlockedPointL{} and \FollowBlockedPointS{} in the slow one, so the split is not specific to CoarseLock. The slow group's median, \FollowSlowLow{}--\FollowSlowHigh{}~$\mu$s, is a little below the \HoldMsRange{}~ms hold per commit traced at paced rates. Blocking behind a commit is consistent with that hold, but this cell carries no trace, so it was not measured.
-
-\section{The Writer's Limit}
+\section{Supporting Result: The Writer's Hold and Memory Hits}
 \label{sec:writer}
-The writer's own hold limits both replacements. Hold share is the share of the window spent in a commit's first exclusive hold (validation, WAL write, WAL sync, and apply); it excludes the short flush-check hold and lock waits. Free share is one minus hold share. In the follow-up, hold share rose from about \FollowHoldAboutLow{}\% at \FollowRateLow{} writes/s to about \FollowHoldAboutHigh{}\% at \FollowRateHigh{}, and reads fell from about \FollowReadsAboutLow{} to about \FollowReadsAboutHigh{} per second. The hold per commit stayed near one millisecond, \HoldMsRange{}~ms across rates and designs, and WAL sync took \FsyncShareRange{}\% of the exclusive hold. Both designs take \texttt{Mu.RLock} to search memory, so the exclusive hold blocks their readers; LevelDB releases its mutex around log sync~\cite{leveldb}.
+Hold share is the share of the window spent in a commit's first exclusive hold (validation, WAL write, WAL sync, and apply), and free share is one minus hold share. Both replacements take \texttt{Mu.RLock} to search memory, so the writer's hold blocks their readers too. The natural prediction, pre-specified twice, was that reads scale with free share across write rates, a log-log slope in \FollowSlopeBand{}. It failed both times. On Windows the slopes were \FollowSlopeL{} for Lease and \FollowSlopeS{} for Snapshot (H-F1, \FollowCI{}\% CIs). We proposed, without testing, that memory hits make reads cheaper as write rate rises, because writes to read keys stay in the memtable: the share of reads served from memory rose from about \MemShareAboutLow{} to about \MemShareAboutHigh{}. On Linux the slope test (H-M1) failed again, \ClMemSlope{} \ClMemSlopeCI{}, because the fast NVMe fsync kept hold share small: per round, log free share spanned only \ClMemLogFreeSpan{} across the four rates.
 
-Reads rose as write rate fell, with Page's $L=\FollowPageL$ and adjusted $p<\FollowPThreshold$ for both designs, but not in proportion to free share. Across the four rates the slope of log reads on log free share was \FollowSlopeL{} for Lease and \FollowSlopeS{} for Snapshot, with \FollowCI{}\% CIs below the predicted band \FollowSlopeBand{} and excluding \FollowOne{} (Fig.~\ref{fig:followup}); the prediction failed. One candidate, which we have not tested, is that read cost falls as write rate rises. Writes in these cells use the read keys and stay in the memtable, and a read found in memory skips the SSTable search. The share of reads served from memory rose from about \MemShareAboutLow{} at \FollowRateLow{} writes/s to about \MemShareAboutHigh{} at \FollowRateHigh{}, and reads per unit of free share rose from about \MemCapacityAboutLow{} to about \MemCapacityAboutHigh{} per second. Write rate and memory share move together, so these cells cannot separate this from a rival in which fsync costs readers more than its hold at low write rates; a protocol that would has not been run.
-
-An exploratory, post hoc cost model fits this candidate. Calibrated on the settled campaign, with no follow-up trial, and with memory reads costing about 1--2~$\mu$s and SSTable-path reads about 40~$\mu$s, it predicts slopes \ReModelOutSlopeLease{} for Lease and \ReModelOutSlopeSnapshot{} for Snapshot, against the measured 0.768 and 0.779 (\FollowCI{}\% CIs). Memory share rises with write rate, so the fit agrees with the candidate without separating it from rivals; it predicts read levels about 6\% low; and per-read costs from read-only cells do not transfer. At \FollowRateHigh{} writes/s, turning fsync off raised reads \FollowReadGainL{} and \FollowReadGainS{} times for Lease and Snapshot and free share \FollowFreeGainL{} and \FollowFreeGainS{} times, so read gain over free-share gain was \FollowRelativeGainL{} and \FollowRelativeGainS{} (exploratory, \FollowCI{}\% paired-$t$ CIs); fsync off gives up durability, so this does not estimate what a commit-path change would recover.
+Campaign F separated write rate from free share. An experiment-only delay inside the commit's exclusive hold, with WAL sync off, added \FAddedShares{} of the write period to the writer's hold at a fixed rate of 183 or 732 writes/s, on read keys (same) and on never-read keys (shadow). Log free share then spanned \FLogFreeSpan{} per round. All pre-specified predictions held (Fig.~\ref{fig:clmemhold}). At a fixed rate the slope of log reads on log free share was \FSlopeRange{}, with every 90\% CI inside \FSlopeCILow--\FSlopeCIHigh{} (H-F1). With free share accounted for, capacity $C=R/\text{free}$ did not change with write rate on never-read keys, $C_{732}/C_{183}=\FRateShadow$ \FRateShadowCI{}, equivalent (H-F2), but rose \FRateSame{} times on read keys; the ratio of the two, \FInteraction{} \FInteractionCI{}, exceeds one (H-F3). The memory share rose from \FMemShareLow{} to \FMemShareHigh{}. If a memory-served read cost nothing and every other read cost the same, capacity would rise at most $(1-\FMemShareLow)/(1-\FMemShareHigh)=\FMemBound$ times; the measured \FInteraction{} is just below that arithmetic bound, consistent with memory reads being far cheaper than SSTable-path reads. This replaces the earlier untested explanation with a controlled result. Finally, with WAL sync on, reads matched the capacity estimated from the delay cells times free share in all four combinations, ratios \FQRange{} (H-F4): a sync costs reads through the time it holds the lock.
 \begin{figure}[t]
-\centering\includegraphics[width=\columnwidth]{fig_followup_reads.pdf}
-\caption{Reads against the share of the window outside the writer's exclusive hold, every Lease and Snapshot trial at four write rates and with fsync off, zero delay, closed readers, log axes. The dashed line has slope \FollowOne{} through median fsync-off capacity. The prediction of a slope in \FollowSlopeBand{} across the four rates failed.}
-\label{fig:followup}
+\centering\includegraphics[width=\columnwidth]{fig_cl_memhold.pdf}
+\caption{Campaign F (Linux, Snapshot): reads against free share at a fixed write rate, every delay trial, log axes. Dashed lines have slope one. On never-read (shadow) keys capacity is the same at both rates; on read keys it is higher at 732 writes/s, where more reads are served from memory.}
+\label{fig:clmemhold}
 \end{figure}
 
-\section{Lease versus Snapshot}
-\label{sec:replacement}
-Lease and Snapshot matched on throughput in every Mixed and Publication cell: all ten write and fourteen read tests passed after Holm correction, and publication at zero delay still had read ratio 0.970, 90\% CI $[0.962,0.978]$, a roughly 3\% difference within the margin. With compaction on, all twelve primary tests met the margin; the closest write comparison was 0.949, 90\% CI $[0.909,0.991]$. Publication waits were not established as equivalent: the zero-delay ratio of publication lock-wait p99 was 3.11, 90\% CI $[1.54,6.30]$, not equivalent, and the other three cells were inconclusive.
+\textit{Lease versus Snapshot.} The two replacements matched on throughput in every Windows Mixed, Publication and compaction cell under the margin, and separated only under read-only load at high table counts, where Lease read about 34\% fewer reads than Snapshot at 256 tables and sixteen readers; publication waits were not established as equivalent. Details are in the extended report.
 
-Read-only load separated them as table count grew (Fig.~\ref{fig:tablecount}). Equivalence held at four tables and non-equivalence at 256 tables for both reader counts. Read-only ratios across 4, 16, 64, and 256 tables were \TableReadFour{} at four readers and \TableReadSixteen{} at sixteen. At sixteen readers, 64 tables already gave 0.851, 90\% CI $[0.837,0.866]$, not equivalent; at 256 tables the ratios were 0.712 at four readers and 0.663, 90\% CI $[0.660,0.666]$, at sixteen, so the roughly 34\% fewer reads applies to sixteen readers only. With a free writer all sixteen applicable tests were equivalent, with ratios \TableWriterRatios{}. Lease's read-only mean holds grew with table count, spanning \TableLeaseCSFour{}~ns at four readers and \TableLeaseCSSixteen{}~ns at sixteen, while Snapshot stayed below 1~$\mu$s. Lease leases every active table on every read, so the result may reflect this implementation and not leasing in general. In a separate microbenchmark, publication cost Lease \BenchPubL{}~ns and Snapshot \BenchPubS{}~ns; that cheaper publication was not visible end to end.
-\begin{figure*}[t]
-\centering\includegraphics[width=0.64\textwidth]{fig_tablecount.pdf}
-\caption{Table-count campaign and separate lifecycle microbenchmark. Left: Lease/Snapshot read ratios with 90\% paired log-$t$ CIs; solid lines are read-only and dashed lines have one free writer. Right: arithmetic means of three benchmark counts, with no campaign CI. The benchmark isolates capture/release and excludes search and I/O.}
-\label{fig:tablecount}
-\end{figure*}
-
-Read equivalence was not established at high write rates. At zero delay and $f=0.8$ the comparison was inconclusive, and on fresh data a repeat failed: writes were equivalent, \SettledHRWrite{}, but reads were inconclusive, \SettledHRRead{}, adjusted $p=\SettledHRReadHolm$. In the follow-up, reads were equivalent at \FollowRateLow{} and \FollowRateSecond{} writes/s, inconclusive at \FollowRateThird{}, \FollowRatioThird{}, and inconclusive at \FollowRateHigh{}, \FollowRatioHigh{}, where we made no prediction (all \FollowCI{}\% CIs). The log-ratio SD grew from \FollowSDLow{} at \FollowRateLow{} writes/s to \FollowSDHigh{} at \FollowRateHigh{}: the estimates are close to one, but the comparison lacks the precision to show equivalence. Lease's commit-wait p99 exceeded Snapshot's in an exploratory comparison from a back-to-back campaign; CoarseLock and Lease open compaction inputs under the exclusive lock and Snapshot opens them outside, which is known. The rechecked ratio moved from \SettledCOneTailOld{} to \SettledCOneTailNew{} and was classed inconclusive, and the cause is untested.
-
-\ifwithlinux
-\section{Native Linux Cross-Section}
-\label{sec:linux}
-% To be filled after running the settled and follow-up designs on native Linux
-% (xcampaign -design settled, xcampaign -design followup, separate output folders).
-% Report the outcome class of each prediction, compared with the Windows outcome,
-% using the same classes as Table~\ref{tab:prereg}. Add no numbers until the runs exist.
-\begin{table}[t]
-\caption{Outcome classes on native Linux compared with the Windows host.}
-\label{tab:linux}\centering\scriptsize
-\begin{tabular}{lll}\toprule
-Prediction & Windows outcome & Linux outcome\\\midrule
-% One row per settled and follow-up prediction, filled from the Linux analysis.
-\bottomrule\end{tabular}
-\end{table}
-\fi
-
-\section{Limitations}
+\section{Limitations and Negative Results}
 \label{sec:limits}
-Injected delay controls read cost rather than reproducing a device. The small dataset was likely page-cache resident. The delay treatment changes from yielding spin to sleep between 200~$\mu$s and 2~ms, and the 2~ms crossover, where CoarseLock reads fall below Lease's, coincides with that change; no campaign in this paper separates them. Sixteen readers run on twelve logical CPUs, and no experiment here isolates CPU contention. Unissued write ticks have no latency observation, so completion tails are censored. The merge-all compaction timer differs from production policies. The first five campaigns ran back to back, and the sentinels confound the pause with date, binary, tracing, and seeds. The untested read-cost candidate in Section~\ref{sec:writer} remains confounded with write rate, and the cost model is post hoc. The equivalence margin is the author's judgment, the $\pm5\%$ check is exploratory and leaves most equivalences inconclusive, and Holm adjustment applies within declared families only. The intervention has five pairs, no multiplicity correction, and a flag that is not the engine default. Hypotheses arose from earlier outcomes; there is a sole experimenter and no replication. Host state remains a source of variation despite pairing and randomized order~\cite{mytkowicz2009}, and fsync bursts near 31~ms were uncontrolled. For correctness, the engine and harness test suites, which include concurrency tests for all three designs, ran under Go's race detector on Linux under WSL2 with no data race reported, two real-time overload tests failing there for a scheduling reason; no race run was made on Windows, where the campaigns ran. Results come from one engine on one Windows host with at most one writer; the implementations do not reproduce LevelDB, RocksDB, or Pebble, and the coupling equation describes this Go lock. The extended report~\cite{extended} lists exposures and deviations.
+\textit{Unresolved findings.} (1) The renewal $q$ model failed for Lease in campaigns A, D and E (Section~\ref{sec:admission}); we offer no validated Lease model. Campaign H makes reader stealing an unlikely primary cause: the phase-fair lock removed nearly all Lease repeats (repeat share \HLeaseRepeatPfRange{}, against \HLeaseRepeatGoRange{} under Go's lock) yet left Lease $q$ almost unchanged at four readers (\HLeaseQGoFourTwenty{} against \HLeaseQPfFourTwenty{} at 20~$\mu$s) and raised it at sixteen (\HLeaseQGoSixteenTwenty{} to \HLeaseQPfSixteenTwenty{}). (2) $q$ above $k$ at sixteen readers with zero delay on Linux remains unexplained; it is not stealing, and free-period re-entry, which the protocol named as the rival, has not been tested. (3) Full tracing raised throughput, beyond the margin for Lease at sixteen readers (up to \ClTracedLeaseMax{} times; CoarseLock \ClTracedCoarseRange{}; H-CB1, \ClRecordingEquivalent{}/\ClRecordingPlanned{} equivalent). Phase statistics alone were neutral (\ClStatsRatioRange{}) and A, D and E use only those, but traced Lease throughput is not representative. (4) WAL synchronization effects beyond its exclusive hold are not identified: on the NVMe host the sync hold share was only \FSyncHoldRange{}, so the rival ``a sync costs reads nothing'' was also equivalent (ratios \FRivalRange{}, raw TOST $p\le\FRivalPMax$), and F cannot separate the two.
+
+\textit{Scope and validity.} Injected delay sets read cost rather than reproducing a device, except in E. The small dataset was likely page-cache resident. On Windows, the switch from spin to sleep between 200~$\mu$s and 2~ms coincides with the CoarseLock read crossover, and sixteen readers ran on twelve logical CPUs. Completion tails are censored when write ticks go unissued. The intervention flag and the commit hold delay are experiment-only. The equivalence margin is the author's judgment, and Holm adjustment applies within declared families. Hypotheses arose from earlier outcomes, H and F were motivated by inspecting session-one traces, and there is a sole experimenter. Linux campaigns logged three deviations, including a file copy that overlapped part of A and D; dropping the overlapping units changed no verdict. Results come from one engine, at most eight writers, and the coupling law describes these locks; the implementations do not reproduce LevelDB, RocksDB, or Pebble.
 
 \section{Conclusion}
 \label{sec:conclusion}
-Holding a read lock across an LSM lookup costs the writer: below capacity as median write response, and with a saturated writer as lost writes. Each exclusive acquisition admits a round of readers, and removing a redundant second acquisition left CoarseLock's read advantage at short delays no longer detectable and raised its writes at higher delays. The writer's own hold limits both replacements, and Lease and Snapshot differ little except under read-only load at high table counts. These results cover one engine on one Windows host, at most one writer, injected delay, and WAL fsync under the exclusive lock. A checklist for engines like this one:
-\begin{enumerate}
-\item Measure lock-held lookup time, and split commit time into validation, sync, and lock waits.
-\item Count exclusive acquisitions per commit. Do not read a saturated-writer read gain as an argument against the change.
-\item Compare at the intended write rate: below capacity, we saw gains in median response and not throughput.
-\item Test the intended table count: Snapshot read more than Lease under read-only load at high table counts, and no throughput comparison favored Lease beyond the margin.
-\item Measure the writer's hold share and look at the commit path; we did not test group commit.
-\item Space trials, and check results against a paused sentinel.
-\end{enumerate}
+Holding a read lock across an LSM lookup costs the writer: below capacity as median write response, with a saturated writer as lost writes. CoarseLock's reads follow admission coupling, $R\simeq k\,r\,W$: removing a redundant exclusive acquisition halved reads per reader per commit, as predicted, on two hosts, up to eight writers and real NVMe reads. That law is aggregate. Go's \texttt{RWMutex} lets a reader that finishes a cheap read be admitted twice in one window while another reader waits a whole window; a phase-fair lock gives every queued reader one read per window at nearly the same aggregate rate, for a throughput cost where reads are cheap. At a fixed write rate reads scale with the writer's free share, and memory hits explain the rest. For engines like this one: count exclusive acquisitions per commit; do not read a saturated-writer read gain as an argument against removing one; compare designs at the intended write rate; measure the writer's hold share; and if per-reader progress matters, check participation, not only throughput, under the lock's admission policy.
 
 \section*{Acknowledgment}
-The author thanks Ms. Shruti Chandra for her valuable suggestions and support throughout this research.
+\ifanonymous\else The author thanks Ms. Shruti Chandra for her valuable suggestions and support throughout this research. \fi
+Anthropic's Claude and OpenAI's Codex were used to assist with engineering, analysis scripts and drafting of text. The author reviewed the results and is responsible for the content.
 \section*{Artifact Availability}
-The repository is \url{https://github.com/itsramhere/selfdbms}, with campaign records on branches \texttt{research/x-readcost} and \texttt{research/x-phase3}. Evidence is indexed by \path{paper/CLAIM_EVIDENCE_MAP_X.md}; the reproducibility appendix is \path{paper/REPRODUCIBILITY_APPENDIX.md}. The extended report, \path{paper_extended.pdf}, gives the full cells, protocols, and execution history.
+\ifanonymous
+Code, frozen protocols, raw campaign records, analysis scripts and the extended report are provided as an anonymized artifact.
+\else
+The repository is \url{https://github.com/itsramhere/selfdbms}; the Linux campaigns are on branch \texttt{research/x-cloudlab-4p3vrk}. Evidence is indexed by \path{paper/CLAIM_EVIDENCE_MAP_X.md}, and \path{paper/REPRODUCIBILITY_APPENDIX.md} gives the commands. The extended report, \path{paper_extended.pdf}, gives the full cells, protocols, deviations and execution history.
+\fi
 
-\begin{thebibliography}{33}
+\begin{thebibliography}{40}
 \bibitem{oneil1996lsm} P. O'Neil, E. Cheng, D. Gawlick, and E. O'Neil, ``The log-structured merge-tree (LSM-tree),'' \emph{Acta Informatica}, vol. 33, no. 4, pp. 351--385, 1996.
 \bibitem{luo2020} C. Luo and M. J. Carey, ``LSM-based storage techniques: a survey,'' \emph{The VLDB Journal}, vol. 29, no. 1, pp. 393--418, 2020.
 \bibitem{leveldb} S. Ghemawat and J. Dean, ``LevelDB.'' [Online]. Available: \url{https://github.com/google/leveldb}
 \bibitem{rocksdb} Meta Platforms, ``RocksDB.'' [Online]. Available: \url{https://github.com/facebook/rocksdb}
 \bibitem{pebble} Cockroach Labs, ``Pebble.'' [Online]. Available: \url{https://github.com/cockroachdb/pebble}
-\bibitem{dong2021} S. Dong, A. Kryczka, Y. Jin, and M. Stumm, ``RocksDB: Evolution of development priorities in a key-value store serving large-scale applications,'' \emph{ACM Trans. Storage}, vol. 17, no. 4, Art. 26, 2021.
-\bibitem{golan2015} G. Golan-Gueta, E. Bortnikov, E. Hillel, and I. Keidar, ``Scaling concurrent log-structured data stores,'' in \emph{Proc. EuroSys}, 2015, Art. 32.
-\bibitem{flodb2017} O. Balmau, R. Guerraoui, V. Trigonakis, and I. Zablotchi, ``FloDB: Unlocking memory in persistent key-value stores,'' in \emph{Proc. EuroSys}, 2017, pp. 80--94.
-\bibitem{balmau2019} O. Balmau, F. Dinu, W. Zwaenepoel, K. Gupta, R. Chandhiramoorthi, and D. Didona, ``SILK: Preventing latency spikes in log-structured merge key-value stores,'' in \emph{Proc. USENIX ATC}, 2019, pp. 753--766.
-\bibitem{luo2019} C. Luo and M. J. Carey, ``On performance stability in LSM-based storage systems,'' \emph{Proc. VLDB Endow.}, vol. 13, no. 4, pp. 449--462, 2019.
-\bibitem{pugh1990} W. Pugh, ``Skip lists: A probabilistic alternative to balanced trees,'' \emph{Commun. ACM}, vol. 33, no. 6, pp. 668--676, 1990.
+\bibitem{goRWMutex} The Go Authors, ``sync package: RWMutex.'' [Online]. Available: \url{https://pkg.go.dev/sync#RWMutex}
+\bibitem{goRWMutexSrc} The Go Authors, ``src/sync/rwmutex.go,'' Go 1.26.3. [Online]. Available: \url{https://github.com/golang/go/blob/go1.26.3/src/sync/rwmutex.go}
 \bibitem{courtois1971} P. J. Courtois, F. Heymans, and D. L. Parnas, ``Concurrent control with `readers' and `writers','' \emph{Commun. ACM}, vol. 14, no. 10, pp. 667--668, 1971.
 \bibitem{mellor1991} J. M. Mellor-Crummey and M. L. Scott, ``Scalable reader-writer synchronization for shared-memory multiprocessors,'' in \emph{Proc. PPoPP}, 1991, pp. 106--113.
+\bibitem{hsieh1992} W. C. Hsieh and W. E. Weihl, ``Scalable reader-writer locks for parallel systems,'' in \emph{Proc. 6th Int. Parallel Processing Symp. (IPPS)}, 1992, pp. 656--659.
+\bibitem{krieger1993} O. Krieger, M. Stumm, R. Unrau, and J. Hanna, ``A fair fast scalable reader-writer lock,'' in \emph{Proc. ICPP}, vol. 2, 1993, pp. 201--204.
+\bibitem{hoshino2025} T. Hoshino and K. Taura, ``Fairer and more scalable reader-writer locks by optimizing queue management,'' in \emph{Proc. PPoPP}, 2025, pp. 115--127.
 \bibitem{brandenburg2009} B. B. Brandenburg and J. H. Anderson, ``Reader-writer synchronization for shared-memory multiprocessor real-time systems,'' in \emph{Proc. ECRTS}, 2009, pp. 184--193.
+\bibitem{brandenburg2010} B. B. Brandenburg and J. H. Anderson, ``Spin-based reader-writer synchronization for multiprocessor real-time systems,'' \emph{Real-Time Systems}, vol. 46, no. 1, pp. 25--87, 2010.
 \bibitem{calciu2013} I. Calciu, D. Dice, Y. Lev, V. Luchangco, V. J. Marathe, and N. Shavit, ``NUMA-aware reader-writer locks,'' in \emph{Proc. PPoPP}, 2013, pp. 157--166.
 \bibitem{liu2014} R. Liu, H. Zhang, and H. Chen, ``Scalable read-mostly synchronization using passive reader-writer locks,'' in \emph{Proc. USENIX ATC}, 2014, pp. 219--230.
 \bibitem{bravo2019} D. Dice and A. Kogan, ``BRAVO: Biased locking for reader-writer locks,'' in \emph{Proc. USENIX ATC}, 2019, pp. 315--328.
-\bibitem{goRWMutex} The Go Authors, ``sync package: RWMutex.'' [Online]. Available: \url{https://pkg.go.dev/sync#RWMutex}
+\bibitem{dice2017} D. Dice, ``Malthusian locks,'' in \emph{Proc. EuroSys}, 2017, pp. 314--327.
 \bibitem{michael2004} M. M. Michael, ``Hazard pointers: Safe memory reclamation for lock-free objects,'' \emph{IEEE Trans. Parallel Distrib. Syst.}, vol. 15, no. 6, pp. 491--504, 2004.
 \bibitem{hart2007} T. E. Hart, P. E. McKenney, A. D. Brown, and J. Walpole, ``Performance of memory reclamation for lockless synchronization,'' \emph{J. Parallel Distrib. Comput.}, vol. 67, no. 12, pp. 1270--1285, 2007.
+\bibitem{golan2015} G. Golan-Gueta, E. Bortnikov, E. Hillel, and I. Keidar, ``Scaling concurrent log-structured data stores,'' in \emph{Proc. EuroSys}, 2015, Art. 32.
+\bibitem{flodb2017} O. Balmau, R. Guerraoui, V. Trigonakis, and I. Zablotchi, ``FloDB: Unlocking memory in persistent key-value stores,'' in \emph{Proc. EuroSys}, 2017, pp. 80--94.
+\bibitem{raju2017} P. Raju, R. Kadekodi, V. Chidambaram, and I. Abraham, ``PebblesDB: Building key-value stores using fragmented log-structured merge trees,'' in \emph{Proc. SOSP}, 2017, pp. 497--514.
+\bibitem{lepers2019} B. Lepers, O. Balmau, K. Gupta, and W. Zwaenepoel, ``KVell: The design and implementation of a fast persistent key-value store,'' in \emph{Proc. SOSP}, 2019, pp. 447--461.
+\bibitem{balmau2019} O. Balmau, F. Dinu, W. Zwaenepoel, K. Gupta, R. Chandhiramoorthi, and D. Didona, ``SILK: Preventing latency spikes in log-structured merge key-value stores,'' in \emph{Proc. USENIX ATC}, 2019, pp. 753--766.
+\bibitem{luo2019} C. Luo and M. J. Carey, ``On performance stability in LSM-based storage systems,'' \emph{Proc. VLDB Endow.}, vol. 13, no. 4, pp. 449--462, 2019.
+\bibitem{dong2021} S. Dong, A. Kryczka, Y. Jin, and M. Stumm, ``RocksDB: Evolution of development priorities in a key-value store serving large-scale applications,'' \emph{ACM Trans. Storage}, vol. 17, no. 4, Art. 26, 2021.
 \bibitem{dewitt1984} D. J. DeWitt, R. H. Katz, F. Olken, L. D. Shapiro, M. R. Stonebraker, and D. A. Wood, ``Implementation techniques for main memory database systems,'' in \emph{Proc. ACM SIGMOD}, 1984, pp. 1--8.
 \bibitem{aether2010} R. Johnson, I. Pandis, R. Stoica, M. Athanassoulis, and A. Ailamaki, ``Aether: A scalable approach to logging,'' \emph{Proc. VLDB Endow.}, vol. 3, no. 1--2, pp. 681--692, 2010.
+\bibitem{pugh1990} W. Pugh, ``Skip lists: A probabilistic alternative to balanced trees,'' \emph{Commun. ACM}, vol. 33, no. 6, pp. 668--676, 1990.
 \bibitem{page1963} E. B. Page, ``Ordered hypotheses for multiple treatments: A significance test for linear ranks,'' \emph{J. Amer. Statist. Assoc.}, vol. 58, no. 301, pp. 216--230, 1963.
 \bibitem{schuirmann1987} D. J. Schuirmann, ``A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability,'' \emph{J. Pharmacokinet. Biopharm.}, vol. 15, no. 6, pp. 657--680, 1987.
 \bibitem{holm1979} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scand. J. Statist.}, vol. 6, no. 2, pp. 65--70, 1979.
 \bibitem{lakens2017} D. Lakens, ``Equivalence tests: A practical primer for t tests, correlations, and meta-analyses,'' \emph{Soc. Psychol. Personal. Sci.}, vol. 8, no. 4, pp. 355--362, 2017.
-\bibitem{nosek2018} B. A. Nosek, C. R. Ebersole, A. C. DeHaven, and D. T. Mellor, ``The preregistration revolution,'' \emph{Proc. Natl. Acad. Sci. USA}, vol. 115, no. 11, pp. 2600--2606, 2018.
-\bibitem{georges2007} A. Georges, D. Buytaert, and L. Eeckhout, ``Statistically rigorous Java performance evaluation,'' in \emph{Proc. OOPSLA}, 2007, pp. 57--76.
-\bibitem{mytkowicz2009} T. Mytkowicz, A. Diwan, M. Hauswirth, and P. F. Sweeney, ``Producing wrong data without doing anything obviously wrong!,'' in \emph{Proc. ASPLOS}, 2009, pp. 265--276.
-\bibitem{hoefler2015} T. Hoefler and R. Belli, ``Scientific benchmarking of parallel computing systems,'' in \emph{Proc. SC}, 2015, pp. 1--12.
-\bibitem{traeger2008} A. Traeger, E. Zadok, N. Joukov, and C. P. Wright, ``A nine year study of file system and storage benchmarking,'' \emph{ACM Trans. Storage}, vol. 4, no. 2, Art. 5, 2008.
-\bibitem{schroeder2006} B. Schroeder, A. Wierman, and M. Harchol-Balter, ``Open versus closed: A cautionary tale,'' in \emph{Proc. NSDI}, 2006.
+\ifanonymous
+\bibitem{extended} Anonymous, ``Extended report,'' provided with the anonymized artifact.
+\else
 \bibitem{extended} V V Ramarathinam Iyer, ``Lock admission coupling in an LSM commit path: A controlled study (extended report),'' 2026. [Online]. Available: \path{paper_extended.pdf} in the artifact repository, \url{https://github.com/itsramhere/selfdbms}
+\fi
 \end{thebibliography}
 \end{document}
-

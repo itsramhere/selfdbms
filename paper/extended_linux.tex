@@ -1,0 +1,62 @@
+% Linux (CloudLab) campaigns for the extended report; input from paper_extended.tex.
+% Every number comes from paper/generated/cloudlab.tex (x_cloudlab_paper_outputs.py).
+\section{Linux Replication, Reader Identity, and the Memtable Test}
+\label{sec:linux}
+Two later sessions ran seven campaigns on a Linux server: a CloudLab \ClNodeType{} node with one Intel \ClCPU{} socket (\ClCores{} cores, \ClLogicalCPUs{} logical CPUs), Linux \ClKernel{}, and scratch data on a dedicated \ClDisk{} drive (ext4), with the performance governor and no other workload during a campaign. Session one ran A (coupling, \ClTrialsA{} trials), B (tracing, \ClTrialsB{}), C (X-memtable-v1, \ClTrialsC{}), D (writers, \ClTrialsD{}) and E (NVMe, \ClTrialsE{}); session two ran H (identity, \ClTrialsH{}) and F (hold, \ClTrialsF{}). Every protocol was frozen by commit hash before its first trial, every planned trial succeeded, and none was retried. Appendix~D lists the protocols, every pre-specified outcome and the three logged deviations. Design and statistics follow Section~\ref{sec:method}, with one difference: A, B, D, E and H split the reader's injected delay from the writer's validation delay (validation delay zero), so reader cost varies without lengthening the writer's hold.
+
+\subsection{Admission coupling replicated}
+\label{sec:linuxcoupling}
+CoarseLock $q$ lay within 5\% of $k$ in \ClBandPassed{} of \ClBandPlanned{} pre-specified settings (H-CA1, H-CD1, H-CE1), within \ClQMaxDevPct\% in every passing one: \ClQSecondRange{} for $k=2$ and \ClQInlineRange{} for $k=1$. This held across reader delays 0--2~ms at four and sixteen readers (A), across one, two, four and eight writers on disjoint keys (D; \ClWritersSecond{} and \ClWritersInline{}), and with real reads through \texttt{O\_DIRECT} on NVMe and no injected delay (E). The exception was A at sixteen readers with no delay, $q=\ClQFail$ \ClQFailCI{}. Removing the redundant acquisition lowered the CoarseLock/Lease read ratio wherever reads had a cost: \ClGainFourTwenty{} and \ClGainSixteenTwenty{} at 20~$\mu$s, \ClGainFourTwoHundred{} and \ClGainSixteenTwoHundred{} at 200~$\mu$s (four and sixteen readers), and \ClNvmeGainFour{} \ClNvmeGainFourCI{} and \ClNvmeGainSixteen{} \ClNvmeGainSixteenCI{} with NVMe reads (H-CA2, H-CE2). At zero delay it did not (\ClGainFourZero{} and \ClGainSixteenZero{}), so H-CA2 held in four of six settings. Removing it raised CoarseLock writes \ClWriteGainRange{} times at 200~$\mu$s and 2~ms (H-CA3).
+
+\subsection{The renewal model fails for Lease}
+\label{sec:linuxmodel}
+A renewal model adds the reader's cycle to Eq.~\eqref{eq:coupling}: with lock hold $h$ and time outside the lock $o$, $x=(h+o)\,k\,W$ and the step predictor is $\hat q=k/\max(1,\lceil x\rceil)$; a smooth predictor, $k/\max(1,x+\tfrac12)$, was a pre-specified secondary. The criterion was a mean relative error within 0.15 per cell, with trials on a step boundary excluded. Every CoarseLock cell passed (\ClModelCoarseCells{} cells), but in every CoarseLock cell the step prediction is $k$, so those passes restate the band tests. Lease failed in \ClModelLeaseFailA{} of \ClModelLeaseCellsA{} cells in A, \ClModelLeaseFailD{} of \ClModelLeaseCellsD{} in D and \ClModelLeaseFailE{} of \ClModelLeaseCellsE{} in E, always over-predicting (Table~\ref{tab:leasemodel}). In A and E the failures sit below $x=1$, where the step model predicts $k$ but Lease readers achieved about half to four fifths of it; in D they sit just below the step's jump at $x=2$. We therefore scope the model to CoarseLock and offer no validated Lease model.
+\begin{table}[t]
+\caption{Every failing model cell (all Lease). Means over the scored trials; errors are mean $\hat q/q-1$ for the step and smooth predictors.}
+\label{tab:leasemodel}\centering\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Cell & Scored & $x$ & $q$ & Step $\hat q$ & Step err. & Smooth err.\\\midrule
+\TblLeaseModelRows
+\bottomrule\end{tabular}
+\end{table}
+
+\subsection{Recording cost}
+Campaign B tested whether recording changes what it records (H-CB1, Holm TOST of 32). Phase statistics alone were neutral, ratios \ClStatsRatioRange{}, and A, D and E rely only on those. Full per-operation tracing raised throughput in every traced cell, CoarseLock \ClTracedCoarseRange{} and Lease up to \ClTracedLeaseMax{}, beyond the margin for Lease at sixteen readers; \ClRecordingEquivalent{} of \ClRecordingPlanned{} comparisons were equivalent. Traced Lease throughput is therefore not representative, and the identity results below use CoarseLock.
+
+\subsection{Reader identity under two admission policies}
+\label{sec:linuxidentity}
+Campaign B's frozen trace measure counted distinct (reader, window) pairs per reader per window, the identity form, although its protocol text described reads per reader per window, the count form; the frozen code governs. Its band $[0.90,1.10]$ failed in all four CoarseLock entries (H-CB2): \ClBDistinct{} at four and sixteen readers and 20 and 200~$\mu$s, while the count form was about one. Inspecting B's traces after the analysis suggested permit stealing, described in the main paper, and campaign H tested it against free-period re-entry and a trace artifact by changing only the lock policy (Go's \texttt{RWMutex} or the experimental phase-fair lock), with fifteen paired rounds, traced, both arms.
+
+All four predictions held (Table~\ref{tab:xlocks}, Fig.~\ref{fig:clidentity}). The count form stayed at \HCountRange{} under both locks (H-I1, 8/8). Under phase-fair the identity form was \HDistinctPfRange{} (H-I2), \HDistinctGainRange{} above Go's lock in paired rounds (H-I3); Go's lock gave \HDistinctGo{}, replicating B. Under Go's lock \HPendingRange{} of repeats began their \texttt{RLock} after the writer that closes the window had begun its acquisition, and \HPrevShortRange{} followed a block-free read, against \HShortShareRange{} of all reads (H-I4). Figure~\ref{fig:cltimeline} shows one excerpt chosen by a fixed rule. The policy change is an intervention, so the policy decides identity and leaves count unchanged; the semaphore step itself is inferred from Go's implementation and the timings, since the traces record lock entry, acquisition and release, not semaphore operations.
+\begin{figure*}[t]
+\centering\includegraphics[width=0.95\textwidth]{fig_cl_timeline.pdf}
+\caption{Measured CoarseLock trace excerpts, four readers, 20~$\mu$s, campaign H round 1. Under Go's lock (top), the first window after 1~s that holds a repeat: reader 0 is admitted twice after a block-free read and reader 3 completes no read in that window (shaded). Under the phase-fair lock (bottom), the first commit after 1~s: each queued reader reads once per window. Excerpt rule and source hashes are in the campaign-H timeline metadata (Appendix~\ref{app:linux}).}
+\label{fig:cltimeline}
+\end{figure*}
+\begin{figure*}[t]
+\centering\includegraphics[width=0.85\textwidth]{fig_cl_identity.pdf}
+\caption{Campaign H, CoarseLock, cell means of fifteen rounds: reads per reader per window (left) and distinct readers per reader slot (right) under Go's \texttt{RWMutex} and the phase-fair lock. The shaded band is $[0.90,1.10]$. Zero-delay entries (right of the divider) are exploratory.}
+\label{fig:clidentity}
+\end{figure*}
+\begin{table*}[t]
+\caption{Go's \texttt{RWMutex} (Go) against the phase-fair lock (PF), CoarseLock, campaign H. Count: reads per reader per window; distinct: distinct readers per reader slot; repeat share: repeats per read; PF/Go: paired geometric read and write ratios. $^\dagger$Exploratory.}
+\label{tab:xlocks}\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rl rr rr rr rr rr}\toprule
+ & & \multicolumn{2}{c}{$q$} & \multicolumn{2}{c}{Count} & \multicolumn{2}{c}{Distinct} & \multicolumn{2}{c}{Repeat share} & \multicolumn{2}{c}{PF/Go}\\
+$r$ & Delay & Go & PF & Go & PF & Go & PF & Go & PF & $R$ & $W$\\\midrule
+\TblLockRows
+\bottomrule\end{tabular}
+\end{table*}
+
+Exploratory results. Phase-fair was throughput-neutral at 200~$\mu$s (CoarseLock ratios \HCostDTwoHundred{}) but at sixteen readers with zero or 20~$\mu$s lowered CoarseLock reads to \HCostCoarseRSixteen{} and writes to \HCostCoarseWSixteen{} of Go's, and Lease writes to \HCostLeaseWSixteen{}. Under phase-fair, repeats fell to \HRepeatPfRange{} of reads and mostly began before the writer was pending (\HPendingPfRange{}). At zero delay phase-fair raised the identity form to \HZeroDistinctPfFour{} and \HZeroDistinctPfSixteen{} but $q$ stayed above $k$ (\HZeroQPfFour{} \HZeroQPfCIFour{} and \HZeroQPfSixteen{} \HZeroQPfCISixteen{}; Go's lock \HZeroQGoFour{} and \HZeroQGoSixteen{}), so A's sixteen-reader excess is not stealing; free-period re-entry, the protocol's named rival, is consistent but untested. For Lease, phase-fair removed nearly all repeats (\HLeaseRepeatPfRange{}, against \HLeaseRepeatGoRange{}) yet $q$ barely moved at four readers (20~$\mu$s: \HLeaseQGoFourTwenty{} and \HLeaseQPfFourTwenty{}; 200~$\mu$s: \HLeaseQGoFourTwoHundred{} and \HLeaseQPfFourTwoHundred{}) and rose at sixteen (20~$\mu$s: \HLeaseQGoSixteenTwenty{} to \HLeaseQPfSixteenTwenty{}), so stealing is an unlikely primary cause of the Lease model's failure.
+
+\subsection{The memtable test}
+\label{sec:linuxmem}
+Campaign C reran X-memtable-v1 on Linux. Its primary slope test failed (H-M1): the shadow-key slope of log reads on log free share across write rates was \ClMemSlope{} \ClMemSlopeCI{}, because the fast NVMe fsync kept the hold share small and log free share spanned only \ClMemLogFreeSpan{} per round. Its other predictions held: reads fell with write rate on read keys, did not on never-read keys, and sync-on reads matched capacity times free share; memory shares on read keys were \ClMemShareRange{} across the four rates. C could not tell its capacity model from ``a sync costs reads nothing''.
+
+Campaign F added an experiment-only wait inside the commit's exclusive hold, after the WAL append and memtable apply, with WAL sync off, adding \FAddedShares{} of the write period to the hold at 183 and 732 writes/s on read and never-read keys, plus sync-on cells. The delay is off by default and refused outside F's cells; earlier plans are byte-identical. Log free share spanned \FLogFreeSpan{} per round, and the measured hold rose by \FAddedHold{} from the smallest to the largest delay (H-X). At a fixed rate the slope was \FSlopeRange{}, every 90\% CI within \FSlopeCILow--\FSlopeCIHigh{} (H-F1). On never-read keys capacity did not change with rate, $C_{732}/C_{183}=\FRateShadow$ \FRateShadowCI{} (H-F2), but on read keys it rose \FRateSame{} times; the ratio of the two was \FInteraction{} \FInteractionCI{} (H-F3). The memory share rose from \FMemShareLow{} to \FMemShareHigh{}, and if memory-served reads cost nothing capacity could rise at most \FMemBound{} times, an arithmetic bound rather than a test. Sync-on reads matched capacity times free share, ratios \FQRange{} (H-F4). The sync hold share was only \FSyncHoldRange{}, so ``a sync costs reads nothing'' was also equivalent (\FRivalRange{}, raw TOST $p\le\FRivalPMax$), and F cannot separate the two (Fig.~\ref{fig:clmemhold}).
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{fig_cl_memhold.pdf}
+\caption{Campaign F (Snapshot): reads against free share at a fixed write rate, every delay trial, log axes; dashed lines have slope one.}
+\label{fig:clmemhold}
+\end{figure}

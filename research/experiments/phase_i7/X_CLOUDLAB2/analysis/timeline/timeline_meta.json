@@ -1,0 +1,22 @@
+{
+  "go": {
+    "end_ns": 1001043919,
+    "excerpt": "CI_r04_d0020_go_t01_A_a1_excerpt.csv.gz",
+    "offset_ns": 1000000000,
+    "opening_acquisition_ns": 1000625337,
+    "rule": "go: window opened by the first commit acquisition after offset_ns that holds a repeat; phasefair: first commit acquisition after offset_ns; 1 acquisition(s) before and 4 after; rows overlapping the span",
+    "source": "trials/CI_r04_d0020_go_t01_A_a1_phases.csv.gz",
+    "source_sha256": "50894de4b1cd5ee342b40998da4703eb46eaaff0227fae2be2d539ea41f941e2",
+    "start_ns": 1000483039
+  },
+  "phasefair": {
+    "end_ns": 1000464077,
+    "excerpt": "CI_r04_d0020_phasefair_t01_A_a1_excerpt.csv.gz",
+    "offset_ns": 1000000000,
+    "opening_acquisition_ns": 1000071835,
+    "rule": "go: window opened by the first commit acquisition after offset_ns that holds a repeat; phasefair: first commit acquisition after offset_ns; 1 acquisition(s) before and 4 after; rows overlapping the span",
+    "source": "trials/CI_r04_d0020_phasefair_t01_A_a1_phases.csv.gz",
+    "source_sha256": "9d0a5bdf4bf9be7ef2790e6a46b44a661fc02182eb7e50c06bca2fd28e4db205",
+    "start_ns": 999959089
+  }
+}

@@ -125,3 +125,37 @@ pdflatex -interaction=nonstopmode -halt-on-error -output-directory=/tmp/build_ex
 ```
 
 `paper.tex` must stay at 10 IEEE conference pages or fewer including references (8 at the last build). `paper_extended.tex` was 26 pages. The Linux section of `paper.tex` is behind `\withlinuxtrue`; leave the default `\withlinuxfalse` until native Linux results exist, and then fill the guarded block from `xcampaign -design settled` and `-design followup` runs on that host, in separate output folders.
+
+## 7. Linux (CloudLab) campaigns and the IEEE revision
+
+Hosts, binaries, approvals and timings: `research/experiments/phase_i7/X_CLOUDLAB/NODE_LOG.md` and
+`X_CLOUDLAB2/NODE_LOG.md`. Raw campaign tarballs are committed under each folder's `campaigns/`; the
+phase traces of campaigns B and H are in GitHub releases `x-cloudlab-data` and `x-cloudlab2-data`
+(H in four parts; join them and run `sha256sum -c clident_parts.sha256`, as the release says). Every
+file is listed with its hash in `SHA256SUMS/`.
+
+Frozen analyses (from the repository root; `U1` and `U2` are the unpacked campaign folders):
+
+```bash
+python research/experiments/analysis/x_cloudlab_analyze.py clcoupling U1/clcoupling --out clcoupling.json   # also cltrace, clwriters, clnvme
+python research/experiments/analysis/x_memtable_analyze.py --data-dir U1/memtable --output-dir memtable
+python research/experiments/analysis/x_cloudlab2_analyze.py clident U2/clident --out clident.json             # needs the traces
+python research/experiments/analysis/x_cloudlab2_analyze.py clmemhold U2/clmemhold --out clmemhold.json
+```
+
+Each was run twice with byte-identical output; the committed outputs are in `X_CLOUDLAB/analysis/` and
+`X_CLOUDLAB2/analysis/` (`clident.json` sha256 `e5a9382f...5f72`, `clmemhold.json` before gzip
+`8fd40623...61f3`).
+
+Paper outputs (macros `paper/generated/cloudlab.tex`, figures `fig_cl_timeline`, `fig_cl_identity`,
+`fig_cl_memhold`) read only committed outputs and the committed trace excerpt:
+
+```bash
+python research/experiments/analysis/x_cloudlab_paper_outputs.py
+# rebuild the excerpt from the full H campaign (optional):
+python research/experiments/analysis/x_cloudlab_paper_outputs.py --extract-timeline U2/clident
+python -m unittest research/experiments/analysis/test_x_cloudlab_paper_outputs.py
+```
+
+Two runs give identical bytes for the macros and PDFs. Build the manuscripts with `pdflatex` (twice)
+on `paper.tex` and `paper_extended.tex`; set `\anonymoustrue` in either for a double-blind build.

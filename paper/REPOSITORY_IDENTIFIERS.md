@@ -34,3 +34,23 @@ The follow-up records are on `research/x-phase3`, completed in `b19ee36`, with m
 python research/experiments/analysis/x_followup_analyze.py --data-dir research/experiments/phase_i7/X_READCOST/followup --output-dir research/experiments/phase_i7/X_READCOST/analysis_followup
 python research/experiments/analysis/x_followup_paper_outputs.py --results research/experiments/phase_i7/X_READCOST/analysis_followup/x_followup_results.json --data-dir research/experiments/phase_i7/X_READCOST/followup --macros-out paper/generated/followup.tex --figures-dir paper/figures/x_readcost
 ```
+
+## Linux (CloudLab) campaigns
+
+| Repository identifier | Paper name |
+|---|---|
+| `X-clcoupling-v1` (`CA_*`) | campaign A, coupling |
+| `X-cltrace-v1` (`CB_*`) | campaign B, tracing |
+| `X-memtable-v1` (`M_*`) on Linux | campaign C, memtable |
+| `X-clwriters-v1` (`CD_*`) | campaign D, writers |
+| `X-clnvme-v1` (`CE_*`) | campaign E, NVMe |
+| `X-clident-v1` (`CI_*`), treatments `go`, `phasefair` | campaign H, reader identity; Go's `RWMutex`, phase-fair lock |
+| `X-clmemhold-v1` (`MH_*`), `commit_hold_delay_us` | campaign F, commit hold delay |
+| `a_trace` / `a_distinct` | distinct readers per reader slot (identity form) |
+| `a_count` | reads per reader per window (count form) |
+| `repeat_pending_share`, `repeat_prev_short_share` | H-I4 signature shares |
+
+Records: session one on `research/x-cloudlab-4p3vrk` at `c85ba10` (data) and `b2be586` (analysis);
+session two at `0444da3` (data) and `11fdceb` (analysis). Protocols:
+`research/experiments/phase_i7/X_CLOUDLAB_PREREGISTRATION.md` (frozen `81dc936`) and
+`X_CLOUDLAB2_PREREGISTRATION.md` (frozen `c5ae029`).

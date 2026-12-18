@@ -19,9 +19,11 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN, EXTENDED, APPENDIX = ROOT / 'paper.tex', ROOT / 'paper_extended.tex', ROOT / 'paper/appendix.tex'
-FILES = (MAIN, EXTENDED, APPENDIX)
+# Linux (CloudLab) section and appendix, input by the extended report only.
+EXT_LINUX, APP_LINUX = ROOT / 'paper/extended_linux.tex', ROOT / 'paper/appendix_linux.tex'
+FILES = (MAIN, EXTENDED, APPENDIX, EXT_LINUX, APP_LINUX)
 # Documents as compiled: the appendix is part of the extended report only.
-UNITS = {'paper.tex': (MAIN,), 'paper_extended.tex': (EXTENDED, APPENDIX)}
+UNITS = {'paper.tex': (MAIN,), 'paper_extended.tex': (EXTENDED, APPENDIX, EXT_LINUX, APP_LINUX)}
 NUMBER = re.compile(r'(?<![\w.])\d+(?:(?:[.,]|\{,\})\d+)*(?![\w.])')
 
 
@@ -453,17 +455,13 @@ def main_document_hazards(main):
             ):
         if re.search(needle, clean):
             errors.append(message)
-    blocks = re.findall(r'(?<!\\newif)\\ifwithlinux\b(.*?)\\fi\b', main, flags=re.S)
-    if len(blocks) != 1:
-        errors.append('paper.tex must contain exactly one \\ifwithlinux block')
-    for block in blocks:
-        body = re.sub(r'\\(?:label|ref)\{[^}]*\}', '', uncomment(block))
-        body = re.sub(r'\\begin\{tabular\}\{[^}]*\}', '', body)
-        if re.search(r'\d', body):
-            errors.append('the \\ifwithlinux block contains a digit; it may hold comments and headers only')
-    if not re.search(r'\\newif\\ifwithlinux\\withlinuxfalse', main):
-        errors.append('paper.tex must default to \\withlinuxfalse')
-    print('Main-document checks (no appendix, no Linux numbers, retracted phrases): ' + ('PASS' if not errors else 'FAILED'))
+    # The Linux placeholder was replaced by results; its numbers must come from the
+    # generated CloudLab macros, so the macro file must be loaded and no placeholder remain.
+    if re.search(r'\\ifwithlinux\b', clean):
+        errors.append('paper.tex still contains the \\ifwithlinux placeholder')
+    if r'\input{paper/generated/cloudlab}' not in clean:
+        errors.append('paper.tex must load paper/generated/cloudlab for its Linux numbers')
+    print('Main-document checks (no appendix, Linux numbers from generated macros, retracted phrases): ' + ('PASS' if not errors else 'FAILED'))
     return errors
 
 
@@ -491,7 +489,7 @@ def verify():
     """Static checks only; standard command exports are explicitly enumerated.
 
     This registry covers the used TeX primitives and the loaded IEEEtran,
-    cite, amsmath/amssymb, graphicx, booktabs, url, and tikz interfaces.
+    cite, amsmath/amssymb, graphicx, booktabs, multirow, url, and tikz interfaces.
     Custom commands must have actual source definitions, including in inputs.
     Each compiled document (paper.tex alone; paper_extended.tex with the
     appendix it inputs) is checked against the generated files it loads.
@@ -507,7 +505,8 @@ def verify():
         textwidth caption toprule midrule bottomrule multicolumn includegraphics
         node filldraw fill draw foreach y xa xb mathrm text ln leq in mu pm times
         approx simeq widehat qquad noindent newcommand gdef newif clearpage appendices fi alpha
-        bibitem mathcal textsf neg cdot lesssim geq ensuremath'''.split())
+        bibitem mathcal textsf neg cdot lesssim geq ensuremath
+        dagger else frac le multirow hat lceil rceil max tfrac'''.split())
     errors = []
     if r'\input{paper/appendix}' in texts[MAIN] or r'\input{paper/appendix}' not in texts[EXTENDED]:
         errors.append('only paper_extended.tex may input the appendix')
@@ -579,7 +578,10 @@ def verify():
             for ref in disabled_refs - disabled_labels:
                 errors.append(f'{unit}: reference to a switched-off block: {ref}')
         else:
-            for ref in disabled_refs - (disabled_labels | set(re.findall(r'\\label\{([^}]+)\}', texts[paths[1]]))):
+            others = set()
+            for extra in paths[1:]:
+                others.update(re.findall(r'\\label\{([^}]+)\}', texts[extra]))
+            for ref in disabled_refs - (disabled_labels | others):
                 errors.append(f'{unit}: reference to a switched-off block: {ref}')
     for name, failures in (
         (f'Math-mode check ({len(required)} generated math-only macros)', math_failures),

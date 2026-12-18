@@ -1,0 +1,21 @@
+% Appendix D of the extended report: Linux protocols, outcomes and deviations.
+\section{Linux protocols, outcomes and deviations}
+\label{app:linux}
+\subsection{Protocols and records}
+Session one: \path{research/experiments/phase_i7/X_CLOUDLAB_PREREGISTRATION.md} (A, B, D, E; C follows \path{X_MEMTABLE_PREREGISTRATION.md}), frozen before any trial; results and five independent reviews in \path{X_CLOUDLAB/analysis/}. Session two: \path{X_CLOUDLAB2_PREREGISTRATION.md} (H, F), frozen before any trial, with a disclosure of the post hoc inspection of B's traces and of a container pilot that motivated it; results in \path{X_CLOUDLAB2/analysis/}. Node logs, binary and plan hashes, and the author's approvals are in each session's \path{NODE_LOG.md} and node tarball. Campaign tarballs match their node-side hashes; B's and H's phase traces are in GitHub releases and match the node's per-file lists. Every analysis was run twice with byte-identical output.
+
+\subsection{Pre-specified outcomes}
+Table~\ref{tab:linuxoutcomes} lists every family. Band and directional families are Holm-adjusted; model families use the per-cell point criterion; H-I4 uses point criteria on cell means. Session one's band verdicts use the Holm-adjusted $p$; the 95\% CI rule in the protocol text agrees for every band setting.
+\begin{table}[h]
+\caption{Every Linux pre-specified family: settings supported over planned.}
+\label{tab:linuxoutcomes}\centering\scriptsize
+\begin{tabular}{llll}\toprule
+Campaign & Family & Settings & Verdict\\\midrule
+\TblLinuxOutcomeRows
+\TblIdentOutcomeRows
+\TblMemholdOutcomeRows
+\bottomrule\end{tabular}
+\end{table}
+
+\subsection{Deviations}
+D1: a container rehearsal found two analysis-loading defects, the per-attempt data directory recorded in each artifact and an omitted zero pause field; both were fixed before any campaign data, and no criterion changed. D2: a single-socket c6620 node replaced the protocol's preferred d750, on hardware grounds stated before reservation. D3: a read-only copy of B's finished output ran on the node during A's last 32 minutes and D's first 45 minutes; the pre-specified sensitivity analysis dropped every overlapping entry-round and changed no primary verdict. Session two logged no deviation. Known defects reported, not fixed: per-writer latency fields read the wrong key and are null; every trial's static platform block carries legacy Windows placeholders on Linux; C's memtable and SSTable read counters exceed completed reads by 8--15\%, which does not affect the memory share as defined.
