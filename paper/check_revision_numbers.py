@@ -27,6 +27,22 @@ UNITS = {'paper.tex': (MAIN,), 'paper_extended.tex': (EXTENDED, APPENDIX, EXT_LI
 NUMBER = re.compile(r'(?<![\w.])\d+(?:(?:[.,]|\{,\})\d+)*(?![\w.])')
 
 
+
+def read_results_json(path):
+    """Load a results JSON, falling back to its committed gzip copy.
+
+    The regenerated follow-up results (about 54 MB) are committed as
+    ``x_followup_results.json.gz``; the plain file is used when present.
+    """
+    import gzip
+    import json
+    path = Path(path)
+    if path.exists():
+        return json.loads(path.read_text(encoding='utf-8'))
+    gz = path.with_name(path.name + '.gz')
+    with gzip.open(gz, 'rt', encoding='utf-8') as fh:
+        return json.loads(fh.read())
+
 def mask(match):
     return ''.join('\n' if c == '\n' else ' ' for c in match[0])
 
@@ -388,7 +404,7 @@ def followup_macro_hazards(documents, definitions):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         import json
-        results = json.loads((module.X / 'analysis_followup/x_followup_results.json').read_text(encoding='utf-8'))
+        results = read_results_json(module.X / 'analysis_followup/x_followup_results.json')
         rows = module.load_raw(module.X / 'followup', results)
         expected, _ = module.macro_values(results, rows)
         actual = {k: v for k, v in definitions.items() if k.startswith('Follow')}
@@ -426,7 +442,7 @@ def mainpaper_macro_hazards():
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         x = module.X
-        load = lambda p: json.loads(p.read_text(encoding='utf-8'))
+        load = read_results_json
         text, values = module.macro_text(
             load(x / 'analysis/x_readcost_results.json'), load(x / 'analysis/mechanism.json'),
             load(x / 'analysis_intervention/x_intervention_results.json'),

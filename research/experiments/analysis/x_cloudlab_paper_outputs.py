@@ -87,7 +87,9 @@ def session1(d):
     require(bands['CA_r16_d0000_inline']['supported'], 'k=1 at r16 d0 no longer in band')
     step_fail_cell = a['H_CA4']['settings']['CA_r16_d0000_second_A']
     require(step_fail_cell['supported'], 'r16 d0 CoarseLock model cell no longer passes')
-    out['ClModelStepErrAtFail'] = f"{100 * step_fail_cell['predictors']['step']['mean_error']:.1f}"
+    step_err = 100 * step_fail_cell['predictors']['step']['mean_error']
+    require(step_err < 0, 'failing band setting: step error no longer negative')
+    out['ClModelStepErrAtFail'] = f"$-${abs(step_err):.1f}"  # typeset minus, not a hyphen
     out.update(ClBandPassed=str(len(passed)), ClBandPlanned=str(len(bands)),
                ClQSecondRange=span(k2), ClQInlineRange=span(k1),
                ClQFail=n3(fail['mean']), ClQFailCI=ci(fail['t_ci']))
@@ -137,6 +139,19 @@ def session1(d):
     out['ClTracedCoarseRange'] = span([v for k, v in traced.items() if '_A_' in k])
     out['ClTracedLeaseMax'] = n3(max(v for k, v in traced.items() if '_AMIN_' in k))
     out['ClTracedLeaseMaxPct'] = f"{100 * (max(v for k, v in traced.items() if '_AMIN_' in k) - 1):.1f}"
+    # The three non-equivalent H-CB1 tests: all traced Lease at sixteen readers.
+    bad = {k: v for k, v in cb1.items() if v['classification'] != 'equivalent'}
+    require(sorted(bad) == ['CB_r16_d0020_traced_AMIN_R', 'CB_r16_d0020_traced_AMIN_W',
+                            'CB_r16_d0200_traced_AMIN_W'], f'H-CB1 exceptions changed: {sorted(bad)}')
+    w20 = bad['CB_r16_d0020_traced_AMIN_W']
+    require(w20['classification'] == 'not_equivalent' and w20['level'] == 0.9, 'H-CB1 W d=20 class')
+    require(all(bad[k]['classification'] == 'inconclusive' for k in
+                ('CB_r16_d0020_traced_AMIN_R', 'CB_r16_d0200_traced_AMIN_W')), 'H-CB1 inconclusive set')
+    require(abs(w20['geometric_mean_ratio'] - max(v for k, v in traced.items() if '_AMIN_' in k)) < 1e-12,
+            'largest traced Lease ratio is not the non-equivalent test')
+    out['ClTracedLeaseNotEqCI'] = f"[{n3(w20['t_ci'][0])}, {n3(w20['t_ci'][1])}]"
+    out['ClTracedLeaseInconcR'] = n3(bad['CB_r16_d0020_traced_AMIN_R']['geometric_mean_ratio'])
+    out['ClTracedLeaseInconcW'] = n3(bad['CB_r16_d0200_traced_AMIN_W']['geometric_mean_ratio'])
     out['ClRecordingEquivalent'] = str(b['H_CB1']['supported_settings'])
     out['ClRecordingPlanned'] = str(b['H_CB1']['planned'])
     require(all(cb1[k]['supported'] for k in cb1 if '_stats_' in k), 'stats-only recording not neutral')
@@ -256,6 +271,7 @@ def session2_h(o):
         for pol, pname in (('go', 'Go'), ('phasefair', 'Pf')):
             out[f'HZeroQ{pname}{name}'] = n3(mean_of(o, f'{e}_{pol}_A', 'q'))
             out[f'HZeroDistinct{pname}{name}'] = n3(mean_of(o, f'{e}_{pol}_A', 'a_distinct'))
+            out[f'HZeroRepeatShare{pname}{name}'] = n3(mean_of(o, f'{e}_{pol}_A', 'repeat_share'))
         out[f'HZeroQPfCI{name}'] = ci(o['d0_exploratory'][e]['q_band_phasefair']['t_ci'])
     require(float(out['HZeroQPfSixteen']) > 2.10, 'phase-fair q at r16 d0 no longer above 2.10')
     # Lease, descriptive: q under both locks and repeat share under phase-fair.

@@ -118,7 +118,8 @@ OK   bound 1.31 > 1.254
 
 ## Unresolved discrepancies and limits of this check
 
-1. `research/experiments/phase_i7/X_READCOST/analysis_followup/x_followup_results.json` is
+1. (Resolved in the final revision; see `paper/revision/FINAL_VERIFICATION.md`.)
+   `research/experiments/phase_i7/X_READCOST/analysis_followup/x_followup_results.json` was
    git-ignored and absent from every branch, so `paper/check_revision_numbers.py --verify` cannot run
    its follow-up and main-paper provenance checks here (all other checks pass). The Windows macros
    are unchanged from the previous revision; re-run `--verify` where that file exists.

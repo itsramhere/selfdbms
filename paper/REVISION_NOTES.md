@@ -952,3 +952,7 @@ definitions added for Count, Distinct, repeats and windows, the q decomposition,
 renewal criteria, writers, readers, response and service time; Campaign F wording reconciled with
 its estimates. No verdict, threshold or model changed. Details, the claim-to-evidence check and the
 open discrepancies are in `paper/revision/HANDOFF.md`.
+
+## Final minor revision: Lease/Snapshot scope, abstract length, follow-up artifact recovered
+
+Section V's Lease/Snapshot sentence now matches the table-count and paced evidence (non-equivalent read-only reads at 64 tables with sixteen readers and at 256 tables with both reader counts; paced reads 5/6; not established at higher follow-up rates). Abstract shortened from 240 to about 209 words. Campaign E's delay description, H-CB1's three exceptions and the phase-fair repeat share at zero delay were corrected, plus punctuation. The Windows follow-up results JSON was regenerated with the frozen analyzer from the committed raw trials and committed gzipped; `check_revision_numbers.py --verify` now passes in full. No campaign, model, threshold or verdict changed. Report: `paper/revision/FINAL_VERIFICATION.md`.

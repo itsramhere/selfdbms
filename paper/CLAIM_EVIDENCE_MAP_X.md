@@ -573,3 +573,16 @@ name their hypothesis; exploratory ones are labelled in the text.
 
 The independent recomputation of every abstract, Table III--V and conclusion number is in
 `paper/revision/HANDOFF.md`.
+
+### Final minor revision (rows L37--L42)
+
+| Row | Claim (paper.tex) | Macro or literal | Evidence |
+|---|---|---|---|
+| L37 | V: with a free writer all sixteen table-count read and write tests equivalent; paced writes 12/12 | literal 16; `PacedHPFourWCount` | `X_READCOST/analysis_tablecount/x_tablecount_results.json` `H_T2.R` and `H_T2.W` (`*_w1`: 8 + 8 equivalent); `analysis_paced/x_paced_results.json` `H_P4.W` (12 equivalent) |
+| L38 | V: read-only read ratio declines with table count (H-T1), below margin at 64 tables r=16 (0.851) and 256 tables both r (0.712, 0.663) | rows of `TblTablecountRows` | `x_tablecount_results.json` `H_T1.r04_w0`, `H_T1.r16_w0` (decline detected, Holm p 5.9e-9 and 1.6e-9); `H_T2.R` not_equivalent for exactly `T1_n064_r16_w0`, `T1_n256_r04_w0`, `T1_n256_r16_w0`, each 90% CI wholly below 0.90 |
+| L39 | V: paced closed-reader reads 5/6 equivalent; read equivalence not established at higher follow-up rates | `PacedHPFourRCount`; follow-up `FollowRatioThird`, `FollowRatioHigh` | `x_paced_results.json` `H_P4.R` (5 equivalent, `P1_d0000_f80_closed` inconclusive); `analysis_followup/x_followup_results.json(.gz)` `H_F3.F1_w0549_m16` inconclusive; 732 writes/s descriptive only |
+| L40 | IV: A, B, D, H inject reader delay only; C, E, F inject none; E reads via O_DIRECT | literal | `X_CLOUDLAB_PREREGISTRATION.md` sections 6 and 6a; `X_MEMTABLE_PREREGISTRATION.md` (d = 0); campaign F design in `X_CLOUDLAB2` preregistration (no injected delay) |
+| L41 | VII, Table III: H-CB1 29/32 equivalent; exceptions traced Lease r=16: W at 20 us 1.153 [1.137, 1.168] not equivalent, R at 20 us 1.104 and W at 200 us 1.120 inconclusive | `ClRecordingEquivalent`, `ClTracedLeaseMax`, `ClTracedLeaseNotEqCI`, `ClTracedLeaseInconcR`, `ClTracedLeaseInconcW` | `X_CLOUDLAB/analysis/cltrace.json` `H_CB1.settings` (generator asserts the exact exception set and classes) |
+| L42 | VII: phase-fair repeat share 0.006--0.010 at 20/200 us and 0.019, 0.059 at zero delay; reduced, not removed | `HRepeatPfRange`, `HZeroRepeatSharePfFour`, `HZeroRepeatSharePfSixteen` | `X_CLOUDLAB2/analysis/clident.json` `trials[*].repeat_share` for `CI_r04_d0000_phasefair_A`, `CI_r16_d0000_phasefair_A` |
+
+The renewal error at the failing band setting is now typeset with a minus sign (`ClModelStepErrAtFail` = `$-$6.4`); the value is unchanged.

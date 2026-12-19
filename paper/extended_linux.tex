@@ -21,7 +21,7 @@ Cell & Scored & $x$ & $q$ & Step $\hat q$ & Step err. & Smooth err.\\\midrule
 \end{table}
 
 \subsection{Recording cost}
-Campaign B tested whether recording changes what it records (H-CB1, Holm TOST of 32). Phase statistics alone were neutral, ratios \ClStatsRatioRange{}, and A, D and E rely only on those. Full per-operation tracing raised throughput in every traced cell, CoarseLock \ClTracedCoarseRange{} and Lease up to \ClTracedLeaseMax{}, beyond the margin for Lease at sixteen readers; \ClRecordingEquivalent{} of \ClRecordingPlanned{} comparisons were equivalent. Traced Lease throughput is therefore not representative, and the identity results below use CoarseLock.
+Campaign B tested whether recording changes what it records (H-CB1, Holm TOST of 32). Phase statistics alone were neutral, ratios \ClStatsRatioRange{}, and A, D and E rely only on those. Full per-operation tracing raised throughput in every traced cell, CoarseLock \ClTracedCoarseRange{} and Lease up to \ClTracedLeaseMax{}. \ClRecordingEquivalent{} of \ClRecordingPlanned{} comparisons were equivalent; the three exceptions were all traced Lease at sixteen readers: writes at 20~$\mu$s, \ClTracedLeaseMax{} (90\% CI \ClTracedLeaseNotEqCI{}), not equivalent, and reads at 20~$\mu$s (\ClTracedLeaseInconcR{}) and writes at 200~$\mu$s (\ClTracedLeaseInconcW{}), inconclusive. Traced Lease throughput is therefore not representative, and the identity results below use CoarseLock.
 
 \subsection{Reader identity under two admission policies}
 \label{sec:linuxidentity}
